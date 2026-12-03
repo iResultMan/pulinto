@@ -16,6 +16,7 @@ use std::collections::HashSet;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use pulinto_core::exceptions::ExceptionManager;
 use pulinto_core::layout::Layout;
 use pulinto_data::profile::Profile;
 use pulinto_input::injector::Injector;
@@ -93,13 +94,117 @@ pub struct SelectionFix {
 #[derive(Debug, Default)]
 pub struct Learning {
     reverted: Mutex<HashSet<String>>,
+    series: Mutex<Option<Series>>,
     last_fix: Mutex<Option<Fix>>,
     last_selection: Mutex<Option<SelectionFix>>,
     /// When the last word or selection was remembered.
     remembered_at: Mutex<Option<std::time::Instant>>,
 }
 
+/// What a series of Alt presses on one word has taught so far.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Signal {
+    /// The word ended on the reading as typed, though the daemon had converted it.
+    Revert,
+    /// The word ended on another reading, though the daemon had left it alone.
+    Manual,
+}
+
+#[derive(Debug)]
+struct Series {
+    original: String,
+    /// The daemon replaced the word before the first Alt.
+    daemon_converted: bool,
+    /// The signal currently counted for the series. Only the last reading the
+    /// presses ended on teaches anything: a user playing with the hotkey, or
+    /// watching the layouts change, passes through the original reading again
+    /// and again without rejecting anything.
+    counted: Option<Signal>,
+}
+
 impl Learning {
+    /// One Alt press on a finished word: `current` is on the screen, `target`
+    /// replaces it. The press that follows a counted one takes the count back
+    /// when it leaves the reading it had ended on.
+    pub fn settle(&self, original: &str, current: &str, target: &str, exceptions: &mut ExceptionManager) {
+        let Ok(mut slot) = self.series.lock() else {
+            return;
+        };
+        if slot.as_ref().is_none_or(|series| series.original != original) {
+            *slot = Some(Series {
+                original: original.to_string(),
+                daemon_converted: current != original,
+                counted: None,
+            });
+        }
+        if let Some(series) = slot.as_mut() {
+            Self::apply(series, target, exceptions);
+        }
+    }
+
+    /// The first Alt press on a word still being typed, which the daemon left as
+    /// typed: a new series, whatever an earlier one for the same text was.
+    pub fn settle_started(&self, original: &str, target: &str, exceptions: &mut ExceptionManager) {
+        let Ok(mut slot) = self.series.lock() else {
+            return;
+        };
+        let mut series = Series {
+            original: original.to_string(),
+            daemon_converted: false,
+            counted: None,
+        };
+        Self::apply(&mut series, target, exceptions);
+        *slot = Some(series);
+    }
+
+    /// A later Alt press on the same word being typed. Nothing happens when the
+    /// first press started no series.
+    pub fn settle_continued(&self, original: &str, target: &str, exceptions: &mut ExceptionManager) {
+        let Ok(mut slot) = self.series.lock() else {
+            return;
+        };
+        if let Some(series) = slot.as_mut().filter(|series| series.original == original) {
+            Self::apply(series, target, exceptions);
+        }
+    }
+
+    /// A later Alt press on a selection that an earlier press replaced. Nothing
+    /// happens when that press started no series.
+    pub fn settle_selection(&self, target: &str, exceptions: &mut ExceptionManager) {
+        let Ok(mut slot) = self.series.lock() else {
+            return;
+        };
+        if let Some(series) = slot.as_mut() {
+            Self::apply(series, target.trim(), exceptions);
+        }
+    }
+
+    fn apply(series: &mut Series, target: &str, exceptions: &mut ExceptionManager) {
+        let wanted = match (series.daemon_converted, target == series.original) {
+            (true, true) => Some(Signal::Revert),
+            (false, false) => Some(Signal::Manual),
+            _ => None,
+        };
+        if wanted == series.counted {
+            return;
+        }
+        match series.counted {
+            Some(Signal::Revert) => exceptions.retract_revert(&series.original),
+            Some(Signal::Manual) => exceptions.retract_manual_conversion(&series.original),
+            None => {}
+        }
+        match wanted {
+            Some(Signal::Revert) => {
+                exceptions.record_revert(&series.original);
+            }
+            Some(Signal::Manual) => {
+                exceptions.record_manual_conversion(&series.original);
+            }
+            None => {}
+        }
+        series.counted = wanted;
+    }
+
     /// A word the user has already rejected once. Auto-conversion must not
     /// touch it again this session.
     pub fn is_reverted(&self, word: &str) -> bool {
@@ -115,7 +220,14 @@ impl Learning {
         }
     }
 
+    /// A new word. Whatever series of Alt presses came before is over.
     pub fn remember(&self, fix: Fix) {
+        self.end_series();
+        self.remember_cycled(fix);
+    }
+
+    /// The same word again after an Alt press (or a refused one): its series goes on.
+    pub fn remember_cycled(&self, fix: Fix) {
         self.stamp(Some(std::time::Instant::now()));
         if let Ok(mut slot) = self.last_selection.lock() {
             *slot = None;
@@ -141,11 +253,18 @@ impl Learning {
     /// the cursor moved away. A cycle over a stale snapshot would erase text in
     /// the wrong place — exactly how Alt once turned `merge.` into `mergepfntv`.
     pub fn invalidate_last(&self) {
+        self.end_series();
         self.stamp(None);
         if let Ok(mut slot) = self.last_fix.lock() {
             *slot = None;
         }
         if let Ok(mut slot) = self.last_selection.lock() {
+            *slot = None;
+        }
+    }
+
+    fn end_series(&self) {
+        if let Ok(mut slot) = self.series.lock() {
             *slot = None;
         }
     }
@@ -156,7 +275,14 @@ impl Learning {
         }
     }
 
+    /// A new selection. Whatever series of Alt presses came before is over.
     pub fn remember_selection(&self, fix: SelectionFix) {
+        self.end_series();
+        self.remember_selection_cycled(fix);
+    }
+
+    /// The same selection again after an Alt press (or a refused one): its series goes on.
+    pub fn remember_selection_cycled(&self, fix: SelectionFix) {
         // A selection and a word cannot both own the next Alt. Keeping the old
         // word here made a freshly highlighted word lose to an unrelated
         // snapshot and sent Backspace to the wrong range.
@@ -431,6 +557,7 @@ fn confirm_group(layout: &dyn LayoutController, group: u8, timeout: Duration) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pulinto_core::exceptions::LearnOutcome;
     use std::sync::atomic::{AtomicU8, Ordering};
 
     /// Reports `target` only after `delay` questions, so a barrier can be told
@@ -482,6 +609,130 @@ mod tests {
             delay: u8::MAX,
         };
         assert!(!confirm_group(&layout, 1, Duration::from_millis(20)));
+    }
+
+    fn fix_of(original: &str) -> Fix {
+        Fix {
+            strokes: vec![],
+            original: original.into(),
+            shown: 0,
+            delimiter: None,
+        }
+    }
+
+    /// Alt pressed again and again on a word the daemon converted: the count
+    /// follows where the presses end, not how many times the original passed by.
+    #[test]
+    fn a_series_of_presses_teaches_only_its_last_reading() {
+        let mut exceptions = ExceptionManager::default();
+        let learning = Learning::default();
+        learning.remember(fix_of("ghbdtn"));
+        // Converted by the daemon: `ghbdtn` is the original, `привет` is shown.
+        for (current, target) in [
+            ("привет", "ghbdtn"),
+            ("ghbdtn", "привет"),
+            ("привет", "ghbdtn"),
+            ("ghbdtn", "привет"),
+        ] {
+            learning.settle("ghbdtn", current, target, &mut exceptions);
+            learning.remember_cycled(fix_of("ghbdtn"));
+        }
+        // It ended on the daemon's reading: nothing was rejected.
+        for expected in 1..5 {
+            assert_eq!(exceptions.record_revert("ghbdtn"), LearnOutcome::Counted(expected));
+        }
+    }
+
+    #[test]
+    fn a_series_that_ends_on_the_original_counts_once() {
+        let mut exceptions = ExceptionManager::default();
+        let learning = Learning::default();
+        learning.remember(fix_of("ghbdtn"));
+        for (current, target) in [("привет", "ghbdtn"), ("ghbdtn", "привет"), ("привет", "ghbdtn")] {
+            learning.settle("ghbdtn", current, target, &mut exceptions);
+        }
+        assert_eq!(exceptions.record_revert("ghbdtn"), LearnOutcome::Counted(2));
+    }
+
+    #[test]
+    fn a_new_word_starts_a_new_series() {
+        let mut exceptions = ExceptionManager::default();
+        let learning = Learning::default();
+        for _ in 0..2 {
+            learning.remember(fix_of("ghbdtn"));
+            learning.settle("ghbdtn", "привет", "ghbdtn", &mut exceptions);
+        }
+        assert_eq!(exceptions.record_revert("ghbdtn"), LearnOutcome::Counted(3));
+    }
+
+    #[test]
+    fn typing_on_ends_the_series() {
+        let mut exceptions = ExceptionManager::default();
+        let learning = Learning::default();
+        learning.remember(fix_of("ghbdtn"));
+        learning.settle("ghbdtn", "привет", "ghbdtn", &mut exceptions);
+        learning.invalidate_last();
+        learning.remember_cycled(fix_of("ghbdtn"));
+        learning.settle("ghbdtn", "привет", "ghbdtn", &mut exceptions);
+        assert_eq!(exceptions.record_revert("ghbdtn"), LearnOutcome::Counted(3));
+    }
+
+    /// A word the daemon left alone and the user converted with Alt, then
+    /// switched back: the user changed their mind, so the preference is not counted.
+    #[test]
+    fn a_manual_conversion_that_is_undone_is_not_a_preference() {
+        let mut exceptions = ExceptionManager::default();
+        let learning = Learning::default();
+        learning.remember(fix_of("ghbdtn"));
+        learning.settle("ghbdtn", "ghbdtn", "привет", &mut exceptions);
+        learning.remember_cycled(fix_of("ghbdtn"));
+        learning.settle("ghbdtn", "привет", "ghbdtn", &mut exceptions);
+        assert_eq!(exceptions.record_manual_conversion("ghbdtn"), LearnOutcome::Counted(1));
+    }
+
+    /// The same for a word still being typed: the first press teaches, a press
+    /// back takes it away.
+    #[test]
+    fn presses_inside_a_word_are_settled_the_same_way() {
+        let mut exceptions = ExceptionManager::default();
+        let learning = Learning::default();
+        learning.settle_started("ghbdtn", "привет", &mut exceptions);
+        learning.settle_continued("ghbdtn", "ghbdtn", &mut exceptions);
+        learning.settle_continued("ghbdtn", "привет", &mut exceptions);
+        assert_eq!(exceptions.record_manual_conversion("ghbdtn"), LearnOutcome::Counted(2));
+        // Without a series a later press changes nothing.
+        let other = Learning::default();
+        other.settle_continued("ghbdtn", "ghbdtn", &mut exceptions);
+    }
+
+    /// A selection fixed by hand and cycled again: the same series, judged by its end.
+    #[test]
+    fn presses_on_a_selection_are_settled_by_where_they_end() {
+        let mut exceptions = ExceptionManager::default();
+        exceptions.learn.set_threshold(2);
+        let learning = Learning::default();
+        let shown = |text: &str| SelectionFix { text: text.into(), shown: 1 };
+
+        learning.remember_selection(shown("привет"));
+        learning.settle_started("ghbdtn", "привет", &mut exceptions);
+        // Back and forth three times, ending on the converted reading: one signal.
+        for target in ["ghbdtn", "привет", "ghbdtn", "привет"] {
+            learning.settle_selection(target, &mut exceptions);
+            learning.remember_selection_cycled(shown(target));
+        }
+        assert!(!exceptions.is_always_word("ghbdtn"));
+
+        // The second selection of the same word ends on the original: no signal.
+        learning.remember_selection(shown("привет"));
+        learning.settle_started("ghbdtn", "привет", &mut exceptions);
+        assert!(exceptions.is_always_word("ghbdtn"), "the second settled series graduates it");
+        learning.settle_selection("ghbdtn", &mut exceptions);
+        assert!(!exceptions.is_always_word("ghbdtn"), "ending on the original takes the signal back");
+
+        // A selection replaced by another one leaves no series to press on.
+        learning.remember_selection(shown("hello"));
+        learning.settle_selection("руддщ", &mut exceptions);
+        assert!(!exceptions.is_always_word("руддщ"));
     }
 
     /// Observe mode erases the delimiter too, so it never has to move the

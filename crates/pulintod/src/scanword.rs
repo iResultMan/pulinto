@@ -292,6 +292,34 @@ pub fn ends_an_initial<'a>(
         })
 }
 
+/// The `@` key: Shift+2 draws it on the Latin layout and a quote on the
+/// Russian one, so on every layout but one it is punctuation, and as such it
+/// would end the word in the middle of an address. After a word it joins that
+/// word instead, and the boundary judges the whole token (`яуьдщеюзкщоусе"
+/// нфтвучюкг` is one address, not two words with a mark between them).
+pub fn is_at_sign_key<'a>(
+    word: &ScanWord,
+    here: &'a Layout,
+    others: impl IntoIterator<Item = &'a Layout>,
+    code: u16,
+    shift: bool,
+) -> bool {
+    if word.strokes.is_empty() {
+        return false;
+    }
+    let level = if shift {
+        Level::Shifted
+    } else {
+        Level::Unshifted
+    };
+    let Some(position) = pulinto_input::injector::position_of_keycode(code) else {
+        return false;
+    };
+    std::iter::once(here)
+        .chain(others)
+        .any(|layout| layout.char_at(position, level) == Some('@'))
+}
+
 /// Settle the doubtful keys now that the token is finished.
 ///
 /// Asking at the key itself cannot work, and the rig showed why: at that moment
@@ -315,6 +343,19 @@ pub fn plan_word<P: pulinto_core::cascade::LanguageProfile>(
         return WordPlan::Whole;
     }
     let layout = profiles[current].layout();
+
+    // An address is one token whatever its parts look like: typed as it is, the
+    // stop rules keep it; typed on the wrong layout, the cascade moves all of
+    // it. Cutting it at the first part that happens to be a word (`ivan`) would
+    // leave the rest behind.
+    let typed = word.text(layout);
+    if typed.contains('@') {
+        return WordPlan::Whole;
+    }
+    let decision = pulinto_core::cascade::decide(&typed, profiles, current, context_langs);
+    if decision.convert && decision.text.contains('@') {
+        return WordPlan::Whole;
+    }
 
     // "Somebody recognised this as a word" — and that is not the dictionary
     // stage alone. Words of one or two letters never reach it: they are settled
@@ -627,6 +668,63 @@ mod tests {
         word.pop();
         assert_eq!(word.text(us()), "ghbdt");
         assert_eq!(word.replay_keys().len(), 5);
+    }
+
+    /// Shift+2 is `@` on `us` and a quote on `ru`; it joins a word that is
+    /// already there and ends nothing when the word is empty.
+    #[test]
+    fn the_at_key_joins_a_word_but_does_not_start_one() {
+        let mut word = ScanWord::default();
+        assert!(!is_at_sign_key(&word, ru(), [us()], 3, true));
+        word.push(34, false);
+        assert!(is_at_sign_key(&word, ru(), [us()], 3, true));
+        assert!(is_at_sign_key(&word, us(), [ru()], 3, true));
+        // The digit on the same key without Shift is no `@`.
+        assert!(!is_at_sign_key(&word, ru(), [us()], 3, false));
+        // Nor is another key with Shift.
+        assert!(!is_at_sign_key(&word, ru(), [us()], 4, true));
+    }
+
+    /// The keys that type `text` on `layout`.
+    fn typed(text: &str, layout: &Layout, other: &Layout) -> ScanWord {
+        let mut word = ScanWord::default();
+        for ch in text.chars() {
+            let (position, level) = layout.position_of(ch).expect("a key for every character");
+            let code = pulinto_input::evdev::POSITION_TO_EVDEV_KEYCODE[position];
+            let shift = level == Level::Shifted;
+            if is_at_sign_key(&word, layout, [other], code, shift)
+                || matches!(classify(layout, [other], code, shift), KeyRole::Ambiguous(_))
+            {
+                word.push_ambiguous(code, shift);
+            } else {
+                word.push(code, shift);
+            }
+        }
+        word
+    }
+
+    /// An address stays one token for the boundary: whole when it is typed as it
+    /// is, and whole when it is typed on the other layout and moves.
+    #[test]
+    fn an_address_is_never_cut_at_a_part_that_is_a_word() {
+        let profiles: Vec<_> = pulinto_data::profile::all()
+            .into_iter()
+            .filter(|profile| matches!(profile.layout().id, "us" | "ru"))
+            .collect();
+        let refs = pulinto_data::profile::refs(&profiles);
+        let (us_index, ru_index) = (
+            refs.iter().position(|p| p.layout().id == "us").unwrap(),
+            refs.iter().position(|p| p.layout().id == "ru").unwrap(),
+        );
+        // The first part is a word of its own: that is where a cut would fall.
+        let address = "hello.world@mail.ru";
+        let right = typed(address, refs[us_index].layout(), refs[ru_index].layout());
+        assert!(matches!(plan_word(&right, &refs, us_index, &[]), WordPlan::Whole));
+        let shadow = pulinto_core::layout::convert(address, refs[us_index].layout(), refs[ru_index].layout());
+        let wrong = typed(&shadow, refs[ru_index].layout(), refs[us_index].layout());
+        assert!(matches!(plan_word(&wrong, &refs, ru_index, &[]), WordPlan::Whole));
+        let wrong = typed("яуьдщеюзкщоусе\"нфтвучюкг", refs[ru_index].layout(), refs[us_index].layout());
+        assert!(matches!(plan_word(&wrong, &refs, ru_index, &[]), WordPlan::Whole));
     }
 
     #[test]

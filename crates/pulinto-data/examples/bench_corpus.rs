@@ -75,6 +75,7 @@ fn main() {
     let corpus = fs::read_to_string(base.join(&corpus_name)).expect("corpus file");
     let mut lines = corpus.lines();
     let header = lines.next().expect("header");
+    let layout_col = fields(header).iter().position(|name| *name == "layout");
     let columns: HashMap<&str, usize> = ["id", "context", "input", "expect", "correct", "category"]
         .iter()
         .map(|name| (*name, column_index(header, name)))
@@ -120,7 +121,10 @@ fn main() {
         let input = row[columns["input"]];
         let context = row[columns["context"]];
 
-        let assumed = profile::language_of(input);
+        let assumed = layout_col
+            .and_then(|col| row.get(col).copied())
+            .filter(|val| !val.is_empty())
+            .unwrap_or_else(|| profile::language_of(input));
         let current = match profiles.iter().position(|p| p.layout_id() == assumed) {
             Some(index) => index,
             None => {
@@ -129,8 +133,9 @@ fn main() {
             }
         };
 
+        let ctx_langs = profile::context_langs_with(context, &profiles);
         let decision: Decision =
-            cascade::decide_with(input, &profile_refs, current, &context_langs(context), &thresholds);
+            cascade::decide_with(input, &profile_refs, current, &ctx_langs, &thresholds);
 
         writeln!(
             out,

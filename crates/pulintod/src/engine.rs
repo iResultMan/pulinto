@@ -391,6 +391,13 @@ pub fn handle_capture_event(ctx: &Arc<EventContext>, event: pulinto_input::captu
                 .filter(|(index, _)| *index != current)
                 .map(|(_, profile)| profile.layout());
 
+            // The `@` of an address (a quote on the Russian layout) joins the
+            // word: the address is judged whole at the boundary.
+            if scanword::is_at_sign_key(&ctx.word.lock().unwrap(), here, others.clone(), code, shift) {
+                ctx.learning.invalidate_last();
+                ctx.word.lock().unwrap().push_ambiguous(code, shift);
+                return;
+            }
             match scanword::classify(here, others, code, shift) {
                 scanword::KeyRole::Letter => {
                     ctx.learning.invalidate_last();
@@ -946,18 +953,17 @@ fn manual_toggle(ctx: &Arc<EventContext>) {
         let text = word.text(ctx.profiles[from].layout());
         let strokes = word.replay_keys();
 
-        // Teaching signal for the "always" list: only
-        // on the first step. Later steps are a mechanical cycle, not another
-        // preference signal.
-        if word.shown_profile().is_none() {
+        // Teaching signal for the "always" list. Only where the presses end
+        // counts (see `Learning::settle`), so it is settled after the replay.
+        let first_step = word.shown_profile().is_none();
+        let teach_manual = first_step && {
             let refs = profile::refs(&ctx.profiles);
             let context: Vec<&str> = ctx.recent_langs.lock().unwrap().clone();
-            let would_auto_convert = cascade::decide(&text, &refs, from, &context).convert;
-            if !would_auto_convert {
-                let mut exceptions = ctx.state.exceptions.blocking_lock();
-                exceptions.record_manual_conversion(&text);
-            }
-        }
+            !cascade::decide(&text, &refs, from, &context).convert
+        };
+        let original_text =
+            word.text(ctx.profiles[word.original_profile().unwrap_or(from)].layout());
+        let target_text = word.text(ctx.profiles[to].layout());
 
         pulinto_core::diag!(
             "Alt cycle: {} characters, {} → {}",
@@ -973,6 +979,16 @@ fn manual_toggle(ctx: &Arc<EventContext>) {
             Retype::Replay(strokes, ctx.profiles[to].layout().id),
             Cursor::AtWord,
         ) {
+            {
+                let mut exceptions = ctx.state.exceptions.blocking_lock();
+                if teach_manual {
+                    ctx.learning
+                        .settle_started(&original_text, &target_text, &mut exceptions);
+                } else if !first_step {
+                    ctx.learning
+                        .settle_continued(&original_text, &target_text, &mut exceptions);
+                }
+            }
             word.set_shown_from(from, to);
             word.mark_converted();
             ctx.state.conversion_count.fetch_add(1, Ordering::SeqCst);
@@ -985,7 +1001,7 @@ fn manual_toggle(ctx: &Arc<EventContext>) {
         return;
     };
     let Some(cycle) = replace::plan_word_cycle(&fix, &ctx.profiles) else {
-        ctx.learning.remember(fix);
+        ctx.learning.remember_cycled(fix);
         return;
     };
     let to = cycle.to;
@@ -1008,19 +1024,18 @@ fn manual_toggle(ctx: &Arc<EventContext>) {
     ) {
         if target_text == fix.original {
             ctx.learning.mark_reverted(&fix.original);
-            let mut exceptions = ctx.state.exceptions.blocking_lock();
-            exceptions.record_revert(&fix.original);
         } else {
-            if current_text == fix.original {
-                let mut exceptions = ctx.state.exceptions.blocking_lock();
-                exceptions.record_manual_conversion(&fix.original);
-            }
             ctx.learning.unmark_reverted(&fix.original);
         }
-        ctx.learning.remember(Fix { shown: to, ..fix });
+        {
+            let mut exceptions = ctx.state.exceptions.blocking_lock();
+            ctx.learning
+                .settle(&fix.original, &current_text, &target_text, &mut exceptions);
+        }
+        ctx.learning.remember_cycled(Fix { shown: to, ..fix });
         ctx.state.conversion_count.fetch_add(1, Ordering::SeqCst);
     } else {
-        ctx.learning.remember(fix);
+        ctx.learning.remember_cycled(fix);
     }
 }
 

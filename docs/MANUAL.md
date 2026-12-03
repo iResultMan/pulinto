@@ -2,7 +2,7 @@
 
 [English version below](#english)
 
-Версия 1.0.0, октябрь 2026. Руководство описывает то, что есть в программе сейчас, а не планы. Сайт проекта: <https://iresultman.github.io/pulinto/>.
+Версия 1.0.1, декабрь 2026. Руководство описывает то, что есть в программе сейчас, а не планы. Сайт проекта: <https://iresultman.github.io/pulinto/>.
 
 ## Что это
 
@@ -596,7 +596,7 @@ busctl --user call ru.pulinto.Daemon1 /ru/pulinto/Daemon1 ru.pulinto.Daemon1 Jud
 Каскад проверок идёт от надёжных к слабым, первое срабатывание побеждает: защитные правила
 (пароли, адреса, команды), инициалы и сокращения, правила языка, слова из одной-двух букв по
 контексту, частотный словарь, запрещённые сочетания букв. В программу входят русский словарь
-(около 207 тысяч слов) и английский (около 122 тысяч). Для решения важна не длина списка, а его
+(около 208 тысяч слов) и английский (около 122 тысяч). Для решения важна не длина списка, а его
 чистота: мусорные слова в больших списках вредят. Если слово исправилось неверно или не
 исправилось, пришлите его: словари дорабатываются по таким случаям.
 
@@ -633,7 +633,7 @@ cd pulinto
 
 ## English
 
-Version 1.0.0, October 2026. The manual describes what the program has now, not plans. Project site: <https://iresultman.github.io/pulinto/>.
+Version 1.0.1, December 2026. The manual describes what the program has now, not plans. Project site: <https://iresultman.github.io/pulinto/>.
 
 ### What it is
 

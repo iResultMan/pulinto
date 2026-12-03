@@ -364,10 +364,26 @@ pub fn decide_with<P: LanguageProfile>(
         // is another matter: `Утукпнб` is `Energy,` — the comma key taken for
         // the letter `б` — and `Эгне` is `"But`. Apostrophe and hyphen are
         // letters' company in both languages (`don't`, `по-русски`).
+        //
+        // The marks let inside are the full stop between two names of two letters
+        // or more, a domain or a file, and the `@` of an address: `нфтвучюкг` is
+        // `yandex.ru` (the `ю` key is the full stop on the other layout) and
+        // `ыфьздуюзкщоусе"нфтвучюкг` is `sample.project@yandex.ru` (the quote
+        // on Shift+2 is `@`). Neither mark is in the n-gram alphabet, so each
+        // part is judged on its own, just as `;` breaks the windows. A single
+        // letter beside a stop (`Рюрик` is `Hv.hbr`, `Сюзи` is `C.ps`) is no
+        // name.
+        let letters_only =
+            |text: &str| text.chars().all(|ch| ch.is_alphabetic() || ch == '\'' || ch == '-');
+        let name = |part: &str| part.chars().count() >= 2 && letters_only(part);
+        let dotted = |text: &str| text.split('.').all(name);
         let reads_as_word = |text: &str| {
-            text.trim_matches(|ch: char| !ch.is_alphanumeric())
-                .chars()
-                .all(|ch| ch.is_alphabetic() || ch == '\'' || ch == '-')
+            let core = text.trim_matches(|ch: char| !ch.is_alphanumeric());
+            letters_only(core)
+                || (core.contains('.') && dotted(core))
+                || core
+                    .split_once('@')
+                    .is_some_and(|(local, domain)| dotted(local) && domain.contains('.') && dotted(domain))
         };
         let clean_target = |profile: &P, text: &str| {
             reads_as_word(text)
@@ -377,27 +393,36 @@ pub fn decide_with<P: LanguageProfile>(
                         && !profile.ngrams().has_forbidden_trigram(text)))
         };
         if thresholds.ngram_discrimination {
-            let mut clean_elsewhere = None;
-            let mut clean_count = 0usize;
+            // The readings that clear this level, each with its text. Two
+            // Latin layouts (`us` and `it`) spell most words with the same
+            // letters, so two clean profiles with one and the same text are
+            // one candidate, not a tie: what differs is only the layout to
+            // switch to. The one the text before the word was typed in goes
+            // first, then the order the profiles are loaded in.
+            let mut clean: Vec<(usize, String)> = Vec::new();
             for (index, profile) in profiles.iter().enumerate() {
                 if index == current {
                     continue;
                 }
                 let hypothesis = hypothesis_for(word, current_layout, profile.layout());
                 if !has_forbidden(profile.ngrams(), &hypothesis) {
-                    clean_count += 1;
-                    clean_elsewhere.get_or_insert(index);
+                    clean.push((index, hypothesis));
                 }
+            }
+            let one_text = clean.windows(2).all(|pair| pair[0].1 == pair[1].1);
+            let clean_count = if one_text { clean.len().min(1) } else { clean.len() };
+            if let Some(previous) = context_langs.first() {
+                clean.sort_by_key(|(index, _)| profiles[*index].layout().id != *previous);
             }
             match (forbidden_here, clean_count) {
                 // Impossible here, possible in exactly one other language — if
                 // that language's other level agrees; otherwise this level has
                 // not really separated anything and the next one may.
                 (true, 1) => {
-                    let index = clean_elsewhere.unwrap();
-                    let hypothesis = hypothesis_for(word, current_layout, profiles[index].layout());
-                    if clean_target(profiles[index], &hypothesis) {
-                        return switch_to(profiles[index], stage);
+                    if let Some((index, _)) =
+                        clean.iter().find(|(index, hypothesis)| clean_target(profiles[*index], hypothesis))
+                    {
+                        return switch_to(profiles[*index], stage);
                     }
                     continue;
                 }
@@ -1259,6 +1284,75 @@ mod tests {
         let ru = Profile::new("ru", alphabet("ru"), &[], &["пн"]);
         let decision = decide("Утукпнб", &[&us, &ru], 1, &["us", "us"]);
         assert_eq!((decision.convert, decision.text.as_str()), (true, "Energy,"), "{decision:?}");
+    }
+
+    /// `нфтвучюкг` is `yandex.ru`: the `ю` key is the full stop on the Latin
+    /// layout, and the Russian tables condemn the word itself (`нфтв`).
+    #[test]
+    fn a_domain_typed_on_the_russian_layout_is_converted() {
+        let us = Profile::new("us", alphabet("us"), &[], &[]);
+        let ru = Profile::new("ru", alphabet("ru"), &[], &["нфт"]);
+        for context in [&[][..], &["ru", "ru"][..]] {
+            let decision = decide("нфтвучюкг", &[&us, &ru], 1, context);
+            assert_eq!((decision.convert, decision.text.as_str()), (true, "yandex.ru"), "{decision:?}");
+        }
+        // The Latin side is held to the same tables, part by part.
+        let us = Profile::new("us", alphabet("us"), &[], &["nd"]);
+        assert!(!decide("нфтвучюкг", &[&us, &ru], 1, &[]).convert);
+        // A single letter beside the stop is no name.
+        let us = Profile::new("us", alphabet("us"), &[], &[]);
+        let ru = Profile::new("ru", alphabet("ru"), &[], &["вуд"]);
+        assert!(!decide("вудюк", &[&us, &ru], 1, &[]).convert);
+        // Nor is a part that carries other punctuation: `ж` is `;`.
+        assert!(!decide("вуджюкг", &[&us, &ru], 1, &[]).convert);
+    }
+
+    /// The address `sample.project@yandex.ru` typed on the Russian layout: the
+    /// quote on Shift+2 is its `@`. The whole token moves, not the last part.
+    #[test]
+    fn an_address_typed_on_the_russian_layout_is_converted_whole() {
+        let us = Profile::new("us", alphabet("us"), &[], &[]);
+        let ru = Profile::new("ru", alphabet("ru"), &[], &["нфт"]);
+        let typed = "ыфьздуюзкщоусе\"нфтвучюкг";
+        for context in [&[][..], &["ru", "ru"][..]] {
+            let decision = decide(typed, &[&us, &ru], 1, context);
+            assert_eq!(
+                (decision.convert, decision.text.as_str()),
+                (true, "sample.project@yandex.ru"),
+                "{decision:?}"
+            );
+        }
+        // One side without a domain, or with a single letter, is no address.
+        assert!(!decide("ыфьздуюзкщоусе\"нфт", &[&us, &ru], 1, &[]).convert);
+        assert!(!decide("я\"нфтвучюкг", &[&us, &ru], 1, &[]).convert);
+    }
+
+    /// Two Latin layouts read the typed keys as the same letters: `шььшср` is
+    /// `immich` on `us` and on `it`. Both readings being clean is no tie when
+    /// the text is the same, the word moves. (A second profile on the `us`
+    /// layout stands for `it`, which is a pack of the owner's and not in the
+    /// repository: what matters here is only that the two texts are equal.)
+    #[test]
+    fn two_latin_readings_with_one_text_are_not_a_tie() {
+        let us = Profile::new("us", alphabet("us"), &[], &[]);
+        let also_latin = Profile::new("us", alphabet("us"), &[], &[]);
+        let ru = Profile::new("ru", alphabet("ru"), &[], &["шь"]);
+        for context in [&[][..], &["ru", "ru"][..], &["us", "us"][..]] {
+            let decision = decide("шььшср", &[&us, &also_latin, &ru], 2, context);
+            assert_eq!(
+                (decision.convert, decision.text.as_str(), decision.stage),
+                (true, "immich", Stage::Bigram),
+                "{context:?}: {decision:?}"
+            );
+        }
+        // One of the two forbids a bigram of the reading: still one candidate.
+        let picky = Profile::new("us", alphabet("us"), &[], &["mm"]);
+        let decision = decide("шььшср", &[&us, &picky, &ru], 2, &[]);
+        assert!(decision.convert, "{decision:?}");
+        // Both forbid it, or the typed word is clean as typed: nothing changes.
+        assert!(!decide("шььшср", &[&picky, &picky, &ru], 2, &[]).convert);
+        let ru_clean = Profile::new("ru", alphabet("ru"), &[], &[]);
+        assert!(!decide("шььшср", &[&us, &also_latin, &ru_clean], 2, &[]).convert);
     }
 
     /// Impossible in both languages is not evidence for either: leave it alone.

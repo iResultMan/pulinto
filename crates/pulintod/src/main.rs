@@ -228,6 +228,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ = terminate.recv() => {}
     }
     println!("Shutting down pulintod daemon...");
+    pulinto_input::injector::finish_traces(std::time::Duration::from_secs(3));
     flush_output();
 
     Ok(())

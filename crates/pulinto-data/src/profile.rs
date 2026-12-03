@@ -226,7 +226,7 @@ pub fn language_of(text: &str) -> &'static str {
     let mut best: Option<(&'static str, usize)> = None;
     for language in pack::languages() {
         let score = lower.chars().filter(|ch| language.source.alphabet.contains(*ch)).count();
-        if score > 0 && best.is_none_or(|(_, seen)| score >= seen) {
+        if score > 0 && best.is_none_or(|(_, seen)| score > seen) {
             best = Some((language.source.id.as_str(), score));
         }
     }
@@ -240,6 +240,49 @@ pub fn assume_layout(profiles: &[Profile], text: &str, forced: Option<&str>) -> 
         .iter()
         .position(|profile| profile.layout.id == wanted)
         .unwrap_or(0)
+}
+
+/// Language of an individual context word, using Cyrillic/accent scripts,
+/// short word lists, and dictionary frequencies to distinguish languages that share a script.
+pub fn word_language(word: &str, profiles: &[Profile]) -> &'static str {
+    if word.chars().any(|ch| ('\u{0400}'..='\u{04FF}').contains(&ch)) {
+        return "ru";
+    }
+    if word.chars().any(|ch| "àèéìòùÀÈÉÌÒÙ".contains(ch)) {
+        return "it";
+    }
+    let lower = word.to_lowercase();
+    for p in profiles {
+        if let Some(pack) = pulinto_core::pack::language(p.layout_id()) {
+            if pack.source.short1.contains(&lower) || pack.source.short2.contains(&lower) {
+                return p.layout_id();
+            }
+        }
+    }
+    let mut best_id = None;
+    let mut best_freq = 0u64;
+    for p in profiles {
+        if let Some(freq) = p.word_frequency(&lower) {
+            if freq > best_freq {
+                best_freq = freq;
+                best_id = Some(p.layout_id());
+            }
+        }
+    }
+    if let Some(id) = best_id {
+        return id;
+    }
+    language_of(word)
+}
+
+/// Layouts of up to two preceding words, disambiguated with profile dictionaries.
+pub fn context_langs_with(context: &str, profiles: &[Profile]) -> Vec<&'static str> {
+    context
+        .split_whitespace()
+        .rev()
+        .take(2)
+        .map(|w| word_language(w, profiles))
+        .collect()
 }
 
 /// Layouts of up to two preceding words, most recent first — what stage 2 needs.

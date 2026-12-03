@@ -14,7 +14,8 @@
 //! exactly how corrections came out garbled.
 
 use std::io;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{mpsc, Mutex};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -68,11 +69,56 @@ pub struct Injector {
     /// `PULINTO_TRACE_OUTPUT=<file>`: every key event this device emits, as
     /// `ms<TAB>code<TAB>value`, so a letter lost on the stand can be traced to
     /// the hop where it vanished. Diagnostics only; off without the variable.
-    trace: Option<Mutex<std::fs::File>>,
+    trace: Option<Trace>,
+}
+
+/// A trace file written by a thread of its own.
+///
+/// The keyboard reader traces every key it reads, and the kernel keeps only 64
+/// events of a grabbed keyboard for it. A write that waits on a busy disk keeps
+/// the reader from reading: on the stand under disk load the reader stood for
+/// up to 2.3 s in such writes and the kernel dropped 101 events in three
+/// bursts. Sending a line never waits; the writer thread does the waiting.
+pub struct Trace(mpsc::Sender<String>);
+
+/// Lines sent to a trace and not yet written.
+static TRACE_PENDING: AtomicUsize = AtomicUsize::new(0);
+
+impl Trace {
+    fn new(mut file: std::fs::File) -> Option<Self> {
+        use std::io::Write;
+        let (sender, receiver) = mpsc::channel::<String>();
+        std::thread::Builder::new()
+            .name("pulinto-trace".into())
+            .spawn(move || {
+                for line in receiver {
+                    let _ = file.write_all(line.as_bytes());
+                    TRACE_PENDING.fetch_sub(1, Ordering::SeqCst);
+                }
+            })
+            .ok()?;
+        Some(Self(sender))
+    }
+
+    fn send(&self, line: String) {
+        TRACE_PENDING.fetch_add(1, Ordering::SeqCst);
+        if self.0.send(line).is_err() {
+            TRACE_PENDING.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+}
+
+/// Wait until every traced line is in its file, but no longer than `limit`:
+/// the stands count the lines of a trace after the daemon has stopped.
+pub fn finish_traces(limit: Duration) {
+    let until = std::time::Instant::now() + limit;
+    while TRACE_PENDING.load(Ordering::SeqCst) > 0 && std::time::Instant::now() < until {
+        sleep(Duration::from_millis(10));
+    }
 }
 
 /// Open the event trace named by `variable`, if set.
-pub fn open_trace(variable: &str) -> Option<Mutex<std::fs::File>> {
+pub fn open_trace(variable: &str) -> Option<Trace> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
     let path = std::env::var_os(variable)?;
     // The trace holds every key with its time: readable by the user only.
@@ -83,30 +129,30 @@ pub fn open_trace(variable: &str) -> Option<Mutex<std::fs::File>> {
         .open(path)
         .ok()?;
     file.set_permissions(std::fs::Permissions::from_mode(0o600)).ok()?;
-    Some(Mutex::new(file))
+    Trace::new(file)
 }
 
 /// The key trace of the debug mode: one file for the keys read (`i`) and the keys written
 /// (`o`), in the order they happened. Switched on and off by the daemon at run time, unlike
 /// the traces named by the environment, which the stands use.
-static KEY_TRACE: Mutex<Option<std::fs::File>> = Mutex::new(None);
-static KEY_TRACE_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static KEY_TRACE: Mutex<Option<Trace>> = Mutex::new(None);
+static KEY_TRACE_ON: AtomicBool = AtomicBool::new(false);
 
 pub fn set_key_trace(file: Option<std::fs::File>) {
-    KEY_TRACE_ON.store(file.is_some(), std::sync::atomic::Ordering::SeqCst);
+    let trace = file.and_then(Trace::new);
+    KEY_TRACE_ON.store(trace.is_some(), Ordering::SeqCst);
     if let Ok(mut slot) = KEY_TRACE.lock() {
-        *slot = file;
+        *slot = trace;
     }
 }
 
 /// Append one key event to a trace opened by [`open_trace`] and to the debug key trace.
 /// `direction` is `i` for a key read from a keyboard and `o` for a key we emit.
-pub fn trace_event(trace: &Option<Mutex<std::fs::File>>, direction: char, event: &InputEvent) {
-    use std::io::Write;
+pub fn trace_event(trace: &Option<Trace>, direction: char, event: &InputEvent) {
     if event.event_type() != EventType::KEY {
         return;
     }
-    let dynamic = KEY_TRACE_ON.load(std::sync::atomic::Ordering::Relaxed);
+    let dynamic = KEY_TRACE_ON.load(Ordering::Relaxed);
     if trace.is_none() && !dynamic {
         return;
     }
@@ -115,14 +161,12 @@ pub fn trace_event(trace: &Option<Mutex<std::fs::File>>, direction: char, event:
         .map(|d| d.as_millis())
         .unwrap_or(0);
     if let Some(trace) = trace {
-        if let Ok(mut file) = trace.lock() {
-            let _ = writeln!(file, "{now}\t{}\t{}", event.code(), event.value());
-        }
+        trace.send(format!("{now}\t{}\t{}\n", event.code(), event.value()));
     }
     if dynamic {
-        if let Ok(mut slot) = KEY_TRACE.lock() {
-            if let Some(file) = slot.as_mut() {
-                let _ = writeln!(file, "{now}\t{direction}\t{}\t{}", event.code(), event.value());
+        if let Ok(slot) = KEY_TRACE.lock() {
+            if let Some(trace) = slot.as_ref() {
+                trace.send(format!("{now}\t{direction}\t{}\t{}\n", event.code(), event.value()));
             }
         }
     }
@@ -484,6 +528,30 @@ mod tests {
         let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
         let _ = std::fs::remove_file(&path);
         assert_eq!(mode, 0o600);
+    }
+
+    #[test]
+    fn traced_keys_reach_the_file_in_order() {
+        let path = std::env::temp_dir().join(format!("pulinto-trace-order-{}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        std::env::set_var("PULINTO_TEST_TRACE_ORDER", &path);
+        let trace = open_trace("PULINTO_TEST_TRACE_ORDER");
+        for (code, value) in [(30, 1), (30, 0), (48, 1), (48, 0)] {
+            trace_event(&trace, 'i', &InputEvent::new(EventType::KEY, code, value));
+        }
+        // Not a key: not traced.
+        trace_event(&trace, 'i', &InputEvent::new(EventType::SYNCHRONIZATION, 0, 0));
+        finish_traces(Duration::from_secs(5));
+        let text = std::fs::read_to_string(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let keys: Vec<(u16, i32)> = text
+            .lines()
+            .map(|line| {
+                let fields: Vec<&str> = line.split('\t').collect();
+                (fields[1].parse().unwrap(), fields[2].parse().unwrap())
+            })
+            .collect();
+        assert_eq!(keys, [(30, 1), (30, 0), (48, 1), (48, 0)]);
     }
 
     /// What the reader sees of the device the daemon types on. The device has

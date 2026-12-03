@@ -98,5 +98,8 @@ fi
 %license %{_docdir}/pulinto/LICENSE-CC-BY-4.0
 
 %changelog
+* Thu Dec 03 2026 PuLinTo - 1.0.1-1
+- Maintenance release.
+
 * Tue Oct 20 2026 Yury ResultMan <i.result.man@gmail.com> - 1.0.0-1
 - First pre-release package.

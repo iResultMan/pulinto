@@ -298,6 +298,21 @@ def remember_gui_state(**values):
         pass
 
 
+def focus_later(widget):
+    """Focus `widget` once, after the dialog is on screen.
+
+    `grab_focus` returns True, so handing it to `idle_add` directly repeats it
+    for ever, and each repeat selects the entry text: every typed character
+    replaces the previous one.
+    """
+
+    def focus():
+        widget.grab_focus()
+        return GLib.SOURCE_REMOVE
+
+    GLib.idle_add(focus)
+
+
 def guarded(method):
     """Turn a lost daemon connection into a visible message instead of a traceback."""
 
@@ -856,7 +871,7 @@ class RulesPage(ListPage):
 
         dialog.finish_layout()
         dialog.present(win)
-        GLib.idle_add(source_row.grab_focus)
+        focus_later(source_row)
 
 
 class ApplicationsPage(ListPage):
@@ -1040,7 +1055,7 @@ class ApplicationsPage(ListPage):
         )
         dialog.finish_layout()
         dialog.present(win)
-        GLib.idle_add(app_row.grab_focus)
+        focus_later(app_row)
 
 
 # --------------------------------------------------------------------------

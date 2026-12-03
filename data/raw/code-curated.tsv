@@ -656,3 +656,4 @@ zlib	py_stdlib
 znew	usr_bin
 zoneinfo	py_stdlib
 zsh	shell
+immich	devtools

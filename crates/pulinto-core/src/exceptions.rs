@@ -64,6 +64,13 @@ impl RuleOrigin {
 }
 
 #[derive(Debug, Clone)]
+struct Graduation {
+    word: String,
+    list: List,
+    displaced: Option<WordRule>,
+}
+
+#[derive(Debug, Clone)]
 struct WordRule {
     scope: AppScope,
     origin: RuleOrigin,
@@ -145,7 +152,10 @@ pub struct LearnSettings {
 
 impl Default for LearnSettings {
     fn default() -> Self {
-        Self { threshold: 3 }
+        // A rejection is expensive: a word in `never` stays unconverted for good,
+        // and a series of Alt presses is easy to start by playing with the hotkey.
+        // Five settled reverts are a habit, three were an accident.
+        Self { threshold: 5 }
     }
 }
 
@@ -174,6 +184,11 @@ pub struct ExceptionManager {
     /// Per-word manual-conversion counts feeding `always`, the mirror image
     /// of `revert_counts`.
     manual_counts: HashMap<String, u32>,
+    /// The graduation the last learning event caused, with the rule it pushed
+    /// out of the opposite list. A series of Alt presses is judged by where it
+    /// ends, so a signal counted on the way may have to be taken back; if that
+    /// signal was the one that graduated the word, the graduation goes too.
+    last_graduation: Option<Graduation>,
     pub learn: LearnSettings,
     /// Directory the two lists live in. `None` means "do not touch disk" —
     /// used only where a test needs a manager with no I/O at all; production
@@ -191,6 +206,7 @@ impl Default for ExceptionManager {
             excluded_apps: HashSet::new(),
             revert_counts: HashMap::new(),
             manual_counts: HashMap::new(),
+            last_graduation: None,
             learn: LearnSettings::default(),
             data_dir: None,
         };
@@ -519,7 +535,55 @@ impl ExceptionManager {
         self.record(word, List::Always)
     }
 
+    /// Take back the last `record_revert` of `word`: the series of Alt presses
+    /// it belonged to did not end on the original reading after all.
+    pub fn retract_revert(&mut self, word: &str) {
+        self.retract(word, List::Never);
+    }
+
+    /// Take back the last `record_manual_conversion` of `word`.
+    pub fn retract_manual_conversion(&mut self, word: &str) {
+        self.retract(word, List::Always);
+    }
+
+    fn retract(&mut self, word: &str, list: List) {
+        let lower = word.to_lowercase();
+        if let Some(graduation) = self.last_graduation.take() {
+            if graduation.word == lower && graduation.list == list {
+                let (target, other) = match list {
+                    List::Never => (&mut self.never, &mut self.always),
+                    List::Always => (&mut self.always, &mut self.never),
+                };
+                target.remove(&lower);
+                if let Some(rule) = graduation.displaced {
+                    other.insert(lower.clone(), rule);
+                }
+                let counts = match list {
+                    List::Never => &mut self.revert_counts,
+                    List::Always => &mut self.manual_counts,
+                };
+                if self.learn.threshold > 1 {
+                    counts.insert(lower, self.learn.threshold - 1);
+                }
+                self.save(List::Never);
+                self.save(List::Always);
+                return;
+            }
+        }
+        let counts = match list {
+            List::Never => &mut self.revert_counts,
+            List::Always => &mut self.manual_counts,
+        };
+        if let Some(count) = counts.get_mut(&lower) {
+            *count -= 1;
+            if *count == 0 {
+                counts.remove(&lower);
+            }
+        }
+    }
+
     fn record(&mut self, word: &str, list: List) -> LearnOutcome {
+        self.last_graduation = None;
         let lower = word.to_lowercase();
         // The same guard: short words never enter the counters, so there is no way
         // for automatic learning to do what manual entry is forbidden from
@@ -549,6 +613,15 @@ impl ExceptionManager {
 
         if count >= self.learn.threshold {
             counts.remove(&lower);
+            let displaced = match list {
+                List::Never => self.always.get(&lower).cloned(),
+                List::Always => self.never.get(&lower).cloned(),
+            };
+            self.last_graduation = Some(Graduation {
+                word: lower.clone(),
+                list,
+                displaced,
+            });
             match list {
                 List::Never => {
                     self.always.remove(&lower);
@@ -879,6 +952,52 @@ mod tests {
         assert!(reloaded.is_word_excluded("привет"));
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_default_threshold_is_five_settled_reverts() {
+        let mut mgr = ExceptionManager::default();
+        for expected in 1..5 {
+            assert_eq!(mgr.record_revert("привет"), LearnOutcome::Counted(expected));
+        }
+        assert_eq!(mgr.record_revert("привет"), LearnOutcome::Graduated);
+    }
+
+    #[test]
+    fn a_retracted_signal_is_not_counted() {
+        let mut mgr = ExceptionManager::default();
+        mgr.record_revert("привет");
+        mgr.record_revert("привет");
+        mgr.retract_revert("привет");
+        assert_eq!(mgr.record_revert("привет"), LearnOutcome::Counted(2));
+    }
+
+    #[test]
+    fn retracting_the_signal_that_graduated_a_word_takes_the_graduation_back() {
+        let dir = temp_dir("retract-graduation");
+        let mut mgr = ExceptionManager::with_data_dir(dir.clone());
+        mgr.learn.set_threshold(2);
+        mgr.record_revert("привет");
+        assert_eq!(mgr.record_revert("привет"), LearnOutcome::Graduated);
+        assert!(mgr.is_word_excluded("привет"));
+
+        mgr.retract_revert("привет");
+        assert!(!mgr.is_word_excluded("привет"));
+        assert!(!ExceptionManager::with_data_dir(dir.clone()).is_word_excluded("привет"));
+        // One more settled revert is all it takes again.
+        assert_eq!(mgr.record_revert("привет"), LearnOutcome::Graduated);
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_graduation_is_only_taken_back_right_after_it() {
+        let mut mgr = ExceptionManager::default();
+        mgr.learn.set_threshold(1);
+        assert_eq!(mgr.record_revert("привет"), LearnOutcome::Graduated);
+        mgr.record_revert("другое");
+        mgr.retract_revert("привет");
+        assert!(mgr.is_word_excluded("привет"));
     }
 
     #[test]

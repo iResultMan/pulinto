@@ -18,18 +18,32 @@
 //! binding (`<Super>space`) is not ordered that way — it goes through the
 //! Shell's main loop — and is used only as a fallback, with a wait.
 //!
-//! **Reading the current layout.** GNOME Shell writes `mru-sources` on every
-//! switch, the active source first. A `gsettings monitor` child reports it about
-//! 35 ms after the switch; the daemon's own switches are noted immediately
-//! ([`LayoutController::note_group`]) so the next read does not lag behind.
+//! **Reading the current layout.** Two reporters feed one bookkeeping. The
+//! PuLinTo focus extension sits inside the Shell and forwards mutter's own
+//! `keymap-layout-group-changed` over the session bus within a millisecond or
+//! two of the switch, whatever the disk is doing. GNOME Shell also writes
+//! `mru-sources` on every switch, the active source first, and a `gsettings
+//! monitor` child reports that about 35 ms later — or seconds later when dconf
+//! is stuck behind a busy disk (measured: 0.4–1.6 s at load 30). The second
+//! report of one switch is recognised and dropped. Without the extension
+//! `mru-sources` is the only reporter. The daemon's own switches are noted
+//! immediately ([`LayoutController::note_group`]) so the next read does not lag
+//! behind either reporter.
 
 use crate::{LayoutChord, LayoutController, LayoutError};
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 const SCHEMA: &str = "org.gnome.desktop.input-sources";
+
+// The PuLinTo focus extension (`gnome-extension/`), which also reports the
+// layout group straight from mutter.
+const SHELL_BUS: &str = "ru.pulinto.Shell1";
+const SHELL_PATH: &str = "/ru/pulinto/Shell1";
+const SHELL_INTERFACE: &str = "ru.pulinto.Shell1";
 
 // Evdev key codes of the modifiers a group-toggle option can name.
 const KEY_LEFTCTRL: u16 = 29;
@@ -74,23 +88,30 @@ impl State {
         self.expected.push_back(group);
     }
 
-    /// GNOME has written `mru-sources` with `head` first. Returns whether the
-    /// report was the one expected next; an unexpected one is a switch made
-    /// elsewhere (the panel, the lock screen) and resets the bookkeeping.
-    /// GNOME also rewrites the list without switching (a change to `sources`,
-    /// the settings panel): while chords are still unreported, a report of the
-    /// group we are already on says nothing and is let through.
-    fn mru_event(&mut self, head: usize) -> bool {
+    /// GNOME reports `head` as the active group — through the extension or
+    /// through `mru-sources`. `Some(true)` when the report was the one expected
+    /// next; `Some(false)` for a switch made elsewhere (the panel, the lock
+    /// screen), which resets the bookkeeping; `None` when it says nothing new:
+    /// the other reporter has already delivered this switch, or GNOME rewrote
+    /// the list without switching (a change to `sources`, the settings panel)
+    /// while chords are still unreported.
+    fn report(&mut self, head: usize) -> Option<bool> {
+        if head >= self.sources.len() {
+            return None;
+        }
+        if self.expected.is_empty() && self.confirmed == Some(head) && head == self.current {
+            return None;
+        }
         self.confirmed = Some(head);
         if self.expected.front() == Some(&head) {
             self.expected.pop_front();
-            true
+            Some(true)
         } else if !self.expected.is_empty() && head == self.current {
-            true
+            None
         } else {
             self.expected.clear();
             self.current = head;
-            false
+            Some(false)
         }
     }
 
@@ -126,6 +147,7 @@ impl GnomeLayoutController {
         );
         let state = Arc::new(RwLock::new(state));
         watch(Arc::clone(&state));
+        follow_shell(Arc::clone(&state));
         Ok(Self { state })
     }
 
@@ -225,11 +247,7 @@ fn watch(state: Arc<RwLock<State>>) {
                 }
                 "mru-sources" => {
                     let head = current_index(&state.sources, value);
-                    let expected = state.mru_event(head);
-                    pulinto_core::diag!(
-                        "GNOME: layout from mru-sources — group {head}{}",
-                        if expected { "" } else { " (switched not by us)" }
-                    );
+                    report(&mut state, head, "mru-sources");
                 }
                 "xkb-options" => {
                     state.chord = pick_chord(&parse_strings(value), state.sources.len());
@@ -240,6 +258,72 @@ fn watch(state: Arc<RwLock<State>>) {
         let _ = child.wait();
         eprintln!("GNOME: layout watching stopped");
     });
+}
+
+/// One report of the active group, said in the log when it is news.
+fn report(state: &mut State, head: usize, source: &str) {
+    if let Some(expected) = state.report(head) {
+        pulinto_core::diag!(
+            "GNOME: layout from {source} — group {head}{}",
+            if expected { "" } else { " (switched not by us)" }
+        );
+    }
+}
+
+/// Keep `state` current from the focus extension's `LayoutGroupChanged`. The
+/// extension can come and go (it is usually not up yet when the daemon starts
+/// at login; the Shell may be restarted), so the subscription is retried, and
+/// `mru-sources` carries on alone in the meantime.
+fn follow_shell(state: Arc<RwLock<State>>) {
+    std::thread::spawn(move || {
+        let mut said = false;
+        loop {
+            match shell_reports(&state) {
+                Ok(()) => {}
+                Err(error) if !said => {
+                    said = true;
+                    eprintln!(
+                        "GNOME: the layout group is not reported by the PuLinTo focus extension yet \
+                         ({error}) — reading mru-sources only"
+                    );
+                }
+                Err(_) => {}
+            }
+            std::thread::sleep(Duration::from_secs(5));
+        }
+    });
+}
+
+fn shell_reports(state: &RwLock<State>) -> zbus::Result<()> {
+    let connection = zbus::blocking::Connection::session()?;
+    let rule = zbus::MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .interface(SHELL_INTERFACE)?
+        .member("LayoutGroupChanged")?
+        .path(SHELL_PATH)?
+        .build();
+    // Subscribe first, then ask: a switch between the two is not lost.
+    let signals = zbus::blocking::MessageIterator::for_match_rule(rule, &connection, Some(64))?;
+    let reply = connection.call_method(
+        Some(SHELL_BUS),
+        SHELL_PATH,
+        Some(SHELL_INTERFACE),
+        "CurrentGroup",
+        &(),
+    )?;
+    let group: u32 = reply.body().deserialize()?;
+    if let Ok(mut state) = state.write() {
+        report(&mut state, group as usize, "the Shell extension");
+    }
+    println!("GNOME: the layout group is reported by the PuLinTo focus extension");
+    for message in signals {
+        let message = message?;
+        if let Ok(group) = message.body().deserialize::<u32>() {
+            let Ok(mut state) = state.write() else { break };
+            report(&mut state, group as usize, "the Shell extension");
+        }
+    }
+    Ok(())
 }
 
 /// What `set_apple` answers when `gsettings` refuses the new list; the daemon
@@ -397,13 +481,31 @@ mod tests {
         state.note_group(1);
         state.note_group(0);
         assert_eq!(state.current, 0);
-        assert!(state.mru_event(1));
+        assert_eq!(state.report(1), Some(true));
         assert_eq!(state.current, 0, "the first report is history, not news");
         assert_eq!(state.confirmed_group(), None, "one report still owed");
-        assert!(state.mru_event(0));
+        assert_eq!(state.report(0), Some(true));
         assert_eq!(state.current, 0);
         assert_eq!(state.confirmed_group(), Some(0));
         assert!(state.expected.is_empty());
+    }
+
+    #[test]
+    fn the_second_reporter_of_one_switch_is_not_news() {
+        // The extension reports first, mru-sources a second later.
+        let mut state = two_sources();
+        state.note_group(1);
+        assert_eq!(state.report(1), Some(true));
+        assert_eq!(state.confirmed_group(), Some(1));
+        assert_eq!(state.report(1), None, "already delivered");
+        assert_eq!((state.current, state.confirmed_group()), (1, Some(1)));
+        // A switch made elsewhere, reported twice as well.
+        assert_eq!(state.report(0), Some(false));
+        assert_eq!(state.report(0), None);
+        assert_eq!(state.current, 0);
+        // A group GNOME does not have is ignored.
+        assert_eq!(state.report(7), None);
+        assert_eq!(state.current, 0);
     }
 
     #[test]
@@ -412,11 +514,11 @@ mod tests {
         state.note_group(1);
         state.note_group(0);
         // GNOME rewrote the list for another reason, head unchanged.
-        assert!(state.mru_event(0));
+        assert_eq!(state.report(0), None);
         assert_eq!(state.expected.len(), 2);
         assert_eq!(state.current, 0);
-        assert!(state.mru_event(1));
-        assert!(state.mru_event(0));
+        assert_eq!(state.report(1), Some(true));
+        assert_eq!(state.report(0), Some(true));
         assert_eq!(state.confirmed_group(), Some(0));
     }
 
@@ -425,12 +527,12 @@ mod tests {
         let mut state = two_sources();
         state.note_group(1);
         // Our chord never got reported; the user picks a source in the panel.
-        assert!(!state.mru_event(0));
+        assert_eq!(state.report(0), Some(false));
         assert_eq!(state.current, 0);
         assert_eq!(state.confirmed_group(), Some(0));
         assert!(state.expected.is_empty());
         // Nothing is owed any more, so the next report is news as well.
-        assert!(!state.mru_event(1));
+        assert_eq!(state.report(1), Some(false));
         assert_eq!((state.current, state.confirmed), (1, Some(1)));
     }
 

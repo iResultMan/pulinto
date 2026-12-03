@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 rust-version = "1.82"
 license = "MIT OR Apache-2.0"
@@ -18,10 +18,10 @@ repository = "https://github.com/iResultMan/pulinto"
 authors = ["Yury ResultMan", "PuLinTo contributors"]
 
 [workspace.dependencies]
-pulinto-core = { path = "crates/pulinto-core", version = "1.0.0" }
-pulinto-data = { path = "crates/pulinto-data", version = "1.0.0" }
-pulinto-input = { path = "crates/pulinto-input", version = "1.0.0" }
-pulinto-layout = { path = "crates/pulinto-layout", version = "1.0.0" }
+pulinto-core = { path = "crates/pulinto-core", version = "1.0.1" }
+pulinto-data = { path = "crates/pulinto-data", version = "1.0.1" }
+pulinto-input = { path = "crates/pulinto-input", version = "1.0.1" }
+pulinto-layout = { path = "crates/pulinto-layout", version = "1.0.1" }
 
 [profile.release]
 opt-level = "s"

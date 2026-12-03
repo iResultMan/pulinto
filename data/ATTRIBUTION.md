@@ -20,8 +20,10 @@
 таблицы запрещённых буквосочетаний. Предложений, абзацев и исходных текстов в данных нет; сырые
 корпуса не публикуются. Все списки построены собственными программами проекта: токенизация, нижний регистр, подсчёт слов и порог для словарей; частотный порог по сочетаниям внутри слов для таблиц запрещённых буквосочетаний.
 
-Состав: `ru` — 207 093 слова (основа из корпуса и около 4 800 форм прилагательных на -ую/-ых);
-`en` — 122 128 слов: основа из корпуса плюс слова, добавленные проектом: около 4 700 технических слов
+Состав: `ru` — 208 083 слова (основа из корпуса, около 4 800 форм прилагательных на -ую/-ых и около 1 000
+форм глаголов: первое и второе лицо, повелительное наклонение; их строят правилами из глаголов самого
+словаря, частота 2, берут только те, что меняют ответ);
+`en` — 122 129 слов: основа из корпуса плюс слова, добавленные проектом: около 4 700 технических слов
 (идентификаторы и имена из программных текстов, частота 3; перечень в `data/raw/code-curated.tsv`
 и `code-mined.tsv`) и отдельные слова вручную (например `github`). Слова, которых нет в корпусе,
 добавляют вручную в `en.tsv` в алфавитном порядке и пересобирают `en.fst`.
@@ -78,8 +80,10 @@ from `*.tsv` with `pulinto build-fst`) and the tables of
 forbidden letter combinations. There are no sentences, paragraphs or source texts in the data, and
 the raw corpora are not published. All the lists are built by the project's own programs: tokenising, lower case, counting and a threshold for the dictionaries; a frequency threshold on combinations inside words for the tables of forbidden letter combinations.
 
-Contents: `ru` has 207,093 words (the corpus base and about 4,800 adjective forms ending in -ую/-ых);
-`en` has 122,128 words: the corpus base plus words added by the project: about 4,700 technical words
+Contents: `ru` has 208,083 words (the corpus base, about 4,800 adjective forms ending in -ую/-ых and about
+1,000 verb forms: first and second person, imperative; they are built by rule from the verbs of the
+dictionary itself, frequency 2, only those that change an answer are kept);
+`en` has 122,129 words: the corpus base plus words added by the project: about 4,700 technical words
 (identifiers and names from program texts, frequency 3; listed in `data/raw/code-curated.tsv` and
 `code-mined.tsv`) and a few words added by hand (for example `github`). Words that are not in the
 corpus are added to `en.tsv` by hand, in alphabetical order, and `en.fst` is rebuilt.

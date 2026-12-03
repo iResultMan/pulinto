@@ -794,7 +794,7 @@ dependencies = [
 
 [[package]]
 name = "pulinto"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "pulinto-core",
  "pulinto-data",
@@ -803,14 +803,14 @@ dependencies = [
 
 [[package]]
 name = "pulinto-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "pulinto-data"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "fst",
  "pulinto-core",
@@ -819,7 +819,7 @@ dependencies = [
 
 [[package]]
 name = "pulinto-input"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "evdev",
  "pulinto-core",
@@ -829,7 +829,7 @@ dependencies = [
 
 [[package]]
 name = "pulinto-layout"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "pulinto-core",
  "thiserror",
@@ -839,7 +839,7 @@ dependencies = [
 
 [[package]]
 name = "pulintod"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "evdev",
  "ksni",

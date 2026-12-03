@@ -336,7 +336,8 @@ pub fn run(ctx: Arc<GrabContext>, mut keyboard: GrabbedKeyboard) -> RunExit {
         let mut panic_detector = PanicDetector::default();
         let mut held = grab::HeldKeys::default();
         // `PULINTO_TRACE_INPUT=<file>`: every key event read from this
-        // keyboard, to pair with the virtual keyboard's own trace.
+        // keyboard, to pair with the virtual keyboard's own trace. Written by
+        // a thread of its own: nothing in this loop may wait on a disk.
         let input_trace = pulinto_input::injector::open_trace("PULINTO_TRACE_INPUT");
         let fd = keyboard.device_mut().as_raw_fd();
         let clicks = || {
@@ -649,7 +650,12 @@ pub fn run(ctx: Arc<GrabContext>, mut keyboard: GrabbedKeyboard) -> RunExit {
                             // even the manual hotkey. Say so: a tap that did
                             // nothing is otherwise invisible in the log.
                             if keys.tap_action(code).is_some() {
-                                pulinto_core::diag!("Tap {code} passed to the application: PuLinTo is off here");
+                                let app = crate::focused_app_decision(&ctx.state, ctx.windows.as_ref())
+                                    .map(|(class, decision)| format!("{class}, {}", decision.reason()))
+                                    .unwrap_or_else(|| "focused application unknown".to_string());
+                                pulinto_core::diag!(
+                                    "Tap {code} passed to the application: PuLinTo is off here ({app})"
+                                );
                             }
                             forward_pending(&ctx, &mut pending_tap);
                             let _ = ctx.injector.forward(&[event]);
@@ -812,6 +818,13 @@ pub fn run(ctx: Arc<GrabContext>, mut keyboard: GrabbedKeyboard) -> RunExit {
                     if !letter && code == Key::KEY_MINUS.code() && !shift_down && !word.is_empty() {
                         let _ = ctx.injector.forward(&[event]);
                         word.push(code, shift_down);
+                        continue;
+                    }
+                    // The `@` of an address (a quote on the Russian layout) joins
+                    // the word: the address is judged whole at the boundary.
+                    if !letter && scanword::is_at_sign_key(&word, here, others.clone(), code, shift_down) {
+                        let _ = ctx.injector.forward(&[event]);
+                        word.push_ambiguous(code, shift_down);
                         continue;
                     }
                     let word_key = letter
@@ -1926,16 +1939,16 @@ fn manual_toggle(
         let text = word.text(ctx.profiles[from].layout());
         let strokes = word.replay_keys();
 
-        // A learning signal for the "always" list — only on the first step of
-        // the cycle: further steps go back and forth and express no will.
-        if word.shown_profile().is_none() {
+        // A learning signal for the "always" list. Only where the presses end
+        // counts (see `Learning::settle`), so it is settled after the replay.
+        let first_step = word.shown_profile().is_none();
+        let teach_manual = first_step && {
             let refs = profile::refs(&ctx.profiles);
-            let would_auto = cascade::decide(&text, &refs, from, context_langs).convert;
-            if !would_auto {
-                let mut exceptions = ctx.state.exceptions.blocking_lock();
-                exceptions.record_manual_conversion(&text);
-            }
-        }
+            !cascade::decide(&text, &refs, from, context_langs).convert
+        };
+        let original_text =
+            word.text(ctx.profiles[word.original_profile().unwrap_or(from)].layout());
+        let target_text = word.text(ctx.profiles[to].layout());
 
         pulinto_core::diag!(
             "Alt cycle: {} characters, {} → {}",
@@ -1956,6 +1969,16 @@ fn manual_toggle(
             eprintln!("Safe layout switch is impossible ({error}), the word is untouched");
             return;
         }
+        {
+            let mut exceptions = ctx.state.exceptions.blocking_lock();
+            if teach_manual {
+                ctx.learning
+                    .settle_started(&original_text, &target_text, &mut exceptions);
+            } else if !first_step {
+                ctx.learning
+                    .settle_continued(&original_text, &target_text, &mut exceptions);
+            }
+        }
         word.set_shown_from(from, to);
         word.mark_converted();
         ctx.state.conversion_count.fetch_add(1, Ordering::SeqCst);
@@ -1969,7 +1992,7 @@ fn manual_toggle(
     if let Some(fix) = ctx.learning.take_last() {
         let Some(cycle) = replace::plan_word_cycle(&fix, &ctx.profiles) else {
             // Enter or Tab: erasing across the line edge eats someone else's text.
-            ctx.learning.remember(fix);
+            ctx.learning.remember_cycled(fix);
             return;
         };
         let to = cycle.to;
@@ -2003,26 +2026,24 @@ fn manual_toggle(
 
         match replaced {
             Ok(()) => {
-                // Back to the original reading — a rejection of our
-                // replacement, the word goes to the exceptions. Moved away from it — changed their mind.
+                // Back to the original reading — possibly a rejection of our
+                // replacement; whether it counts is settled by where the
+                // presses end.
                 if target_text == fix.original {
                     ctx.learning.mark_reverted(&fix.original);
-                    let mut exceptions = ctx.state.exceptions.blocking_lock();
-                    exceptions.record_revert(&fix.original);
                 } else {
-                    // The first move away from the original KEEP is an explicit request to
-                    // always convert this word.
-                    if current_text == fix.original {
-                        let mut exceptions = ctx.state.exceptions.blocking_lock();
-                        exceptions.record_manual_conversion(&fix.original);
-                    }
                     ctx.learning.unmark_reverted(&fix.original);
                 }
-                ctx.learning.remember(replace::Fix { shown: to, ..fix });
+                {
+                    let mut exceptions = ctx.state.exceptions.blocking_lock();
+                    ctx.learning
+                        .settle(&fix.original, &current_text, &target_text, &mut exceptions);
+                }
+                ctx.learning.remember_cycled(replace::Fix { shown: to, ..fix });
             }
             Err(error) => {
                 eprintln!("XTest delivery failed during the cycle ({error})");
-                ctx.learning.remember(fix);
+                ctx.learning.remember_cycled(fix);
             }
         }
     }
@@ -2065,11 +2086,15 @@ fn selection_cycle(ctx: &GrabContext, held_modifiers: &[u16]) -> bool {
             held_modifiers,
         ) {
             Ok(()) => {
-                ctx.learning.remember_selection(replacement);
+                {
+                    let mut exceptions = ctx.state.exceptions.blocking_lock();
+                    ctx.learning.settle_selection(&target_text, &mut exceptions);
+                }
+                ctx.learning.remember_selection_cycled(replacement);
             }
             Err(error) => {
                 eprintln!("XTest delivery failed on the selection ({error})");
-                ctx.learning.remember_selection(sel);
+                ctx.learning.remember_selection_cycled(sel);
             }
         }
         return true;
@@ -2122,10 +2147,26 @@ fn selection_cycle(ctx: &GrabContext, held_modifiers: &[u16]) -> bool {
         held_modifiers,
     ) {
         Ok(()) => {
+            // A word the user came back to and fixed by hand is a signal for the
+            // "always" list, like Alt on a word still being typed, and settled the
+            // same way: by where the presses end. A selection of several words is
+            // a piece of text, not a word.
+            let word = text.trim();
+            let one_word =
+                word.chars().any(char::is_alphabetic) && !word.chars().any(char::is_whitespace);
+            let teach_manual = one_word && {
+                let refs = profile::refs(&ctx.profiles);
+                !cascade::decide(word, &refs, from, &[]).convert
+            };
             ctx.learning.remember_selection(replace::SelectionFix {
-                text: target_text,
+                text: target_text.clone(),
                 shown: to,
             });
+            if teach_manual {
+                let mut exceptions = ctx.state.exceptions.blocking_lock();
+                ctx.learning
+                    .settle_started(word, target_text.trim(), &mut exceptions);
+            }
         }
         Err(error) => eprintln!("XTest delivery failed on the selection ({error})"),
     }
