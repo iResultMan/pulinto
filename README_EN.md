@@ -36,6 +36,12 @@ Works on **X11** and on **GNOME with Wayland**. Typing languages: Russian and En
 curl -fsSL https://iresultman.github.io/pulinto/install.sh | bash
 ```
 
+If there is no `curl` (a fresh Ubuntu has none), the same with `wget`:
+
+```sh
+wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
+```
+
 The command downloads a ready build, verifies its checksum and installs it for your user. It asks for the administrator password once: that installs the rule that lets the program read the keyboard. You can read the script at the same link before running it.
 
 **Or with an installer file:** download it and open it with a double click.
@@ -85,12 +91,12 @@ Please report security problems by email, not as a public issue: [SECURITY.md](S
 
 ## Help wanted
 
-- **Testers on other systems.** Especially Red Hat Enterprise Linux, Fedora, AlmaLinux, Rocky, openSUSE, Arch and other Linux builds: the packages are built, but only tested on Ubuntu. What to check and how to send the result: [docs/TESTING.md](docs/TESTING.md).
+- **Testers on other systems.** Especially Red Hat Enterprise Linux, Rocky, openSUSE, Arch and other Linux builds, and real computers with Fedora, AlmaLinux and Linux Mint: there the program has only been tested in virtual machines so far. What to check and how to send the result: [docs/TESTING.md](docs/TESTING.md).
 - **Hard words and other languages.** Send me a word the program got wrong and I will improve the dictionaries. Need another language? Write which language you would like to see in the program and agree to be a tester: we will build the dictionaries ourselves, and what we need from you is to try the language on a real keyboard and tell us how it works. Can you build dictionaries? Join in, the format is described in [docs/LANGUAGE_PACK.md](docs/LANGUAGE_PACK.md). Details: [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 ## State of the project, honestly
 
-Version 1.0.1. Tested on Ubuntu: X11 (XFCE) and GNOME 50 on Wayland. It has not yet run a full working day in grab mode on every setup; so far it has been checked on a test stand and in live tests. The main open debt: short English words typed in the Russian layout. About twenty of them (`on`, `at`, `it`, `to`…) are fixed on their own, but `in`, `by` and `he` look like Russian abbreviations (`шт.` means "pieces") and are settled only by the words around them. KDE, Sway and other Wayland desktops besides GNOME are not supported yet.
+Version 1.0.2. Tested on Ubuntu: X11 (XFCE) and GNOME 50 on Wayland; in virtual machines also on Linux Mint 22.3 (Cinnamon, X11), AlmaLinux 10.3 and Fedora 45 (GNOME, Wayland). It has not yet run a full working day in grab mode on every setup; so far it has been checked on a test stand and in live tests. The main open debt: short English words typed in the Russian layout. About twenty of them (`on`, `at`, `it`, `to`…) are fixed on their own, but `in`, `by` and `he` look like Russian abbreviations (`шт.` means "pieces") and are settled only by the words around them. KDE, Sway and other Wayland desktops besides GNOME are not supported yet.
 
 ## For developers and licences
 

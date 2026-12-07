@@ -2,12 +2,12 @@
 
 [English version below](#english)
 
-PuLinTo проверен на Ubuntu: X11 (XFCE) и GNOME 50 на Wayland. На других системах нужны люди, которые поставят программу и скажут, что работает. Особенно ценны:
+PuLinTo проверен на Ubuntu: X11 (XFCE) и GNOME 50 на Wayland, а в виртуальных машинах ещё на Linux Mint 22.3, AlmaLinux 10.3 и Fedora 45. На других системах и на настоящих компьютерах нужны люди, которые поставят программу и скажут, что работает. Особенно ценны:
 
-- **Red Hat Enterprise Linux, AlmaLinux, Rocky Linux, CentOS Stream, Fedora.** Для них собран пакет `.rpm`, но на живых машинах он не проверялся.
+- **Red Hat Enterprise Linux, AlmaLinux, Rocky Linux, CentOS Stream, Fedora.** Для них собран пакет `.rpm`; он проверен только в виртуальных машинах с AlmaLinux 10.3 и Fedora 45.
 - **Debian, Linux Mint, Pop!_OS, elementary OS и другие производные Ubuntu.**
 - **openSUSE, Arch Linux, Manjaro и другие.** Здесь поможет архив и установка командой.
-- **Другие рабочие столы.** Проверены XFCE (X11) и GNOME 50 (Wayland). Нужны отчёты с другими: GNOME в сеансе X11 (старые версии), Cinnamon, MATE. KDE и Sway пока не поддерживаются, но отчёт о том, что именно не работает, тоже полезен.
+- **Другие рабочие столы.** Проверены XFCE (X11), GNOME (Wayland) и, в виртуальной машине, Cinnamon (X11). Нужны отчёты с другими: GNOME в сеансе X11 (старые версии), MATE. KDE и Sway пока не поддерживаются, но отчёт о том, что именно не работает, тоже полезен.
 
 ## Что проверить (10 минут)
 
@@ -44,15 +44,16 @@ PuLinTo проверен на Ubuntu: X11 (XFCE) и GNOME 50 на Wayland. На 
 
 ## English
 
-PuLinTo has been tested on Ubuntu: X11 (XFCE) and GNOME 50 on Wayland. On other systems we need people
+PuLinTo has been tested on Ubuntu: X11 (XFCE) and GNOME 50 on Wayland, and in virtual machines also on
+Linux Mint 22.3, AlmaLinux 10.3 and Fedora 45. On other systems and on real computers we need people
 who will install the program and tell us what works. Especially valuable:
 
 - **Red Hat Enterprise Linux, AlmaLinux, Rocky Linux, CentOS Stream, Fedora.** An `.rpm` package is
-  built for them, but it has not been tried on live machines.
+  built for them; it has only been tried in virtual machines with AlmaLinux 10.3 and Fedora 45.
 - **Debian, Linux Mint, Pop!_OS, elementary OS and other Ubuntu derivatives.**
 - **openSUSE, Arch Linux, Manjaro and others.** The archive and the one-command install will help here.
-- **Other desktops.** XFCE (X11) and GNOME 50 (Wayland) have been tested. Reports from others are
-  needed: GNOME in an X11 session (older versions), Cinnamon, MATE. KDE and Sway are not supported
+- **Other desktops.** XFCE (X11), GNOME (Wayland) and, in a virtual machine, Cinnamon (X11) have been
+  tested. Reports from others are needed: GNOME in an X11 session (older versions), MATE. KDE and Sway are not supported
   yet, but a report on what exactly does not work is useful too.
 
 ### What to check (10 minutes)

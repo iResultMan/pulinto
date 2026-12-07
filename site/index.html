@@ -66,7 +66,7 @@
     <div class="hero-install-cmd">
       <code>curl -fsSL {{SITE}}/install.sh | bash</code>
     </div>
-    <p class="hint">Одна команда или установочный файл (.deb, .rpm). Работает в X11 и в GNOME на Wayland. Если слово пропущено, его исправит одно нажатие: <kbd>Alt</kbd> (Apple) или <kbd>Pause/Break</kbd> (для PC).</p>
+    <p class="hint">Одна команда или установочный файл (.deb, .rpm). Работает в X11 и в GNOME на Wayland. Если слово пропущено, его исправит одно нажатие: <kbd>Alt</kbd> (Apple) или <kbd>Pause/Break</kbd> (для PC). Нет <code>curl</code>? <a href="#install">Команда с&nbsp;<code>wget</code></a>.</p>
   </div>
 
   <div class="demo" role="region" aria-label="Демонстрация автоматического исправления">
@@ -233,6 +233,8 @@
     <div class="onecmd">
       <h3>Одной командой</h3>
       <pre tabindex="0"><code>curl -fsSL {{SITE}}/install.sh | bash</code></pre>
+      <p class="small faint">Если <code>curl</code> нет (так на&nbsp;свежей Ubuntu), то&nbsp;же самое через <code>wget</code>:</p>
+      <pre tabindex="0"><code>wget -qO- {{SITE}}/install.sh | bash</code></pre>
       <p class="small faint">Скачивает готовую сборку, проверяет контрольную сумму и ставит программу для вашего пользователя. Один раз спросит пароль администратора: нужно правило доступа к клавиатуре. Текст скрипта <a href="install.sh">можно прочитать</a> до запуска.</p>
     </div>
 
@@ -243,7 +245,7 @@
         <li><a class="btn" href="{{REPO}}/releases/latest/download/pulinto-x86_64.rpm">Скачать .rpm</a><span>Fedora, RHEL, AlmaLinux, Rocky</span></li>
         <li><a class="btn" href="{{REPO}}/releases/latest/download/pulinto-x86_64.tar.gz">Скачать архив</a><span>любой Linux; внутри <code>./install.sh</code></span></li>
       </ul>
-      <p class="small faint">Пакеты для Red Hat и родственных систем собраны, но на живых машинах не проверены: <a href="docs/testing/">помогите проверить</a>.</p>
+      <p class="small faint">Пакет .rpm проверен на AlmaLinux и Fedora в виртуальных машинах, на самом Red Hat не проверялся: <a href="docs/testing/">помогите проверить</a>.</p>
     </div>
 
     <div class="onecmd">
@@ -316,12 +318,12 @@ cd pulinto
 <section class="sec" id="status" aria-labelledby="h-status">
   <div class="wrap split">
     <div>
-      <h2 id="h-status">Статус: версия 1.0.1</h2>
+      <h2 id="h-status">Статус: версия 1.0.2</h2>
     </div>
     <div class="body">
       <p>Проект в активной разработке, живые тесты идут. Чего пока нет:</p>
       <ul class="plain">
-        <li>проверки пакетов на Red Hat, Fedora и других системах: они собраны, но на живых машинах не пробовались;</li>
+        <li>проверки на настоящих компьютерах с Fedora, AlmaLinux и Linux Mint (пока только виртуальные машины), а на Red Hat, openSUSE и Arch проверки не было;</li>
         <li>проверки полным рабочим днём в режиме захвата, пока были стенд и короткие живые тесты;</li>
         <li>полного исправления коротких английских слов в русской раскладке: около двадцати из них (<code>on</code>, <code>at</code>, <code>it</code>, <code>to</code>…) исправляются сами, а <code>in</code>, <code>by</code>, <code>he</code> совпадают с русскими сокращениями («шт.» — штуки) и решаются только по соседним словам. Это главный открытый долг по качеству.</li>
       </ul>
@@ -337,7 +339,7 @@ cd pulinto
     </div>
     <div class="body">
       <h3>Тестировщики на других системах</h3>
-      <p>Особенно нужны Red Hat Enterprise Linux, Fedora, AlmaLinux, Rocky, openSUSE, Arch и другие сборки Linux. Пакеты собраны, но на живых машинах проверены только на Ubuntu. Десять минут и список проверок: поставить, набрать <code>ghbdtn</code>, прислать результат.</p>
+      <p>Особенно нужны Red Hat Enterprise Linux, Rocky, openSUSE, Arch и другие сборки Linux, а также настоящие компьютеры с Fedora, AlmaLinux и Linux Mint: там программа проверена только в виртуальных машинах. Десять минут и список проверок: поставить, набрать <code>ghbdtn</code>, прислать результат.</p>
       <p class="cta"><a class="btn" href="docs/testing/">Что проверить</a><a href="{{REPO}}/issues/new?template=test_report.yml">Прислать отчёт</a></p>
 
       <h3 style="margin-top:2.5rem">Трудные слова и другие языки</h3>

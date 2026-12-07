@@ -1,20 +1,24 @@
-PuLinTo 1.0.1: исправления и доработки.
+PuLinTo 1.0.2: окно настроек на Linux Mint.
 
-- Окно настроек: в диалогах добавления приложения и слова можно нормально печатать (раньше каждая буква заменяла предыдущую).
-- Домены и почтовые адреса, набранные не в той раскладке, переводятся целиком (`нфтвучюкг` → `yandex.ru`).
-- Обучение на Alt: учитывается, на чём закончилась серия нажатий, а порог для запоминания слова поднят с трёх до пяти.
-- Русский словарь: около тысячи форм глаголов (первое и второе лицо, повелительное наклонение).
-- GNOME на Wayland: раскладку сообщает расширение PuLinTo, поэтому под нагрузкой меньше задержек при замене; расширение выключает PuLinTo только на экране блокировки, в обзоре и в полях ввода самой оболочки. Новая версия расширения заработает после выхода из сеанса и нового входа.
-- Журнал: если нажатие Alt пропущено, потому что PuLinTo в этом окне выключен, названо окно и причина.
+- Установка одной командой и из архива сама ставит библиотеки окна настроек (GTK 4 и libadwaita), если их нет. Раньше, например на Linux Mint, окно настроек не открывалось.
+- В инструкциях появилась команда с `wget` для систем без `curl` (так на свежей Ubuntu).
+
+Сама программа и словари не менялись: если окно настроек у вас открывается, обновляться не обязательно.
 
 Чтобы обновиться, повторите установку одним из способов ниже: правила и настройки сохранятся.
 
-PuLinTo 1.0.1. Один из трёх способов установки (подробно: https://github.com/iResultMan/pulinto#установка-одной-командой).
+PuLinTo 1.0.2. Один из трёх способов установки (подробно: https://github.com/iResultMan/pulinto#установка-одной-командой).
 
 **Одной командой в терминале:**
 
 ```sh
 curl -fsSL https://iresultman.github.io/pulinto/install.sh | bash
+```
+
+Если в системе нет `curl` (так на свежей Ubuntu), то же самое через `wget`:
+
+```sh
+wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
 ```
 
 **Установочным файлом:**
@@ -25,27 +29,31 @@ curl -fsSL https://iresultman.github.io/pulinto/install.sh | bash
 
 Больше ничего делать не нужно. Контрольные суммы: `SHA256SUMS`.
 
-Проверено на Ubuntu: XFCE (X11) и GNOME 50 (Wayland). Сборки для Red Hat и родственных систем не проверялись на живых машинах: нужны тестировщики ([как помочь](https://github.com/iResultMan/pulinto/blob/main/docs/TESTING.md)).
+Проверено на Ubuntu: XFCE (X11) и GNOME 50 (Wayland); в виртуальных машинах также на Linux Mint 22.3, AlmaLinux 10.3 и Fedora 45. На самом Red Hat и на настоящих компьютерах с этими системами не проверялось: нужны тестировщики ([как помочь](https://github.com/iResultMan/pulinto/blob/main/docs/TESTING.md)).
 
 ---
 
-PuLinTo 1.0.1: fixes and improvements.
+PuLinTo 1.0.2: the settings window on Linux Mint.
 
-- Settings window: typing works in the dialogs that add an application or a word (each letter used to replace the previous one).
-- Domains and mail addresses typed in the wrong layout are converted as a whole (`нфтвучюкг` → `yandex.ru`).
-- Learning from Alt: what counts is where a series of presses ends, and a word is remembered after five such signals instead of three.
-- Russian dictionary: about a thousand verb forms (first and second person, imperative).
-- GNOME on Wayland: the PuLinTo extension reports the layout, so replacements stall less under load; the extension switches PuLinTo off only on the lock screen, in the overview and in the Shell's own text entries. The new extension takes effect after logging out and in.
-- Log: when an Alt press is passed through because PuLinTo is off in that window, the window and the reason are named.
+- Installing with one command or from the archive now brings the libraries of the settings window (GTK 4 and libadwaita) when they are missing. Before, for example on Linux Mint, the window did not open.
+- The instructions have a `wget` command for systems without `curl` (a fresh Ubuntu has none).
+
+The program itself and the dictionaries have not changed: if the settings window opens for you, there is no need to update.
 
 To update, install again in any of the ways below: your rules and settings are kept.
 
-PuLinTo 1.0.1. One of three ways to install (details: https://github.com/iResultMan/pulinto/blob/main/README_EN.md#install-with-one-command).
+PuLinTo 1.0.2. One of three ways to install (details: https://github.com/iResultMan/pulinto/blob/main/README_EN.md#install-with-one-command).
 
 **With one command in a terminal:**
 
 ```sh
 curl -fsSL https://iresultman.github.io/pulinto/install.sh | bash
+```
+
+If there is no `curl` (a fresh Ubuntu has none), the same with `wget`:
+
+```sh
+wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
 ```
 
 **With an installer file:**
@@ -56,4 +64,4 @@ curl -fsSL https://iresultman.github.io/pulinto/install.sh | bash
 
 There is nothing more to do. Checksums: `SHA256SUMS`.
 
-Tested on Ubuntu: XFCE (X11) and GNOME 50 (Wayland). The builds for Red Hat and related systems have not been tried on live machines: testers are needed ([how to help](https://github.com/iResultMan/pulinto/blob/main/docs/TESTING.md)).
+Tested on Ubuntu: XFCE (X11) and GNOME 50 (Wayland); in virtual machines also on Linux Mint 22.3, AlmaLinux 10.3 and Fedora 45. Not tried on Red Hat itself or on real computers with these systems: testers are needed ([how to help](https://github.com/iResultMan/pulinto/blob/main/docs/TESTING.md)).

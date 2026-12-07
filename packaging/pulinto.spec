@@ -98,6 +98,9 @@ fi
 %license %{_docdir}/pulinto/LICENSE-CC-BY-4.0
 
 %changelog
+* Mon Dec 07 2026 PuLinTo - 1.0.2-1
+- The installer brings the settings window libraries.
+
 * Thu Dec 03 2026 PuLinTo - 1.0.1-1
 - Maintenance release.
 

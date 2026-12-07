@@ -2,7 +2,7 @@
 
 [English version below](#english)
 
-Версия 1.0.1, декабрь 2026. Руководство описывает то, что есть в программе сейчас, а не планы. Сайт проекта: <https://iresultman.github.io/pulinto/>.
+Версия 1.0.2, декабрь 2026. Руководство описывает то, что есть в программе сейчас, а не планы. Сайт проекта: <https://iresultman.github.io/pulinto/>.
 
 ## Что это
 
@@ -33,6 +33,12 @@ PuLinTo исправляет слово, набранное не в той ра�
 
 ```
 curl -fsSL https://iresultman.github.io/pulinto/install.sh | bash
+```
+
+Если в системе нет `curl` (так на свежей Ubuntu), то же самое через `wget`:
+
+```
+wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
 ```
 
 Команда скачивает готовую сборку последнего выпуска, проверяет контрольную сумму и устанавливает
@@ -633,7 +639,7 @@ cd pulinto
 
 ## English
 
-Version 1.0.1, December 2026. The manual describes what the program has now, not plans. Project site: <https://iresultman.github.io/pulinto/>.
+Version 1.0.2, December 2026. The manual describes what the program has now, not plans. Project site: <https://iresultman.github.io/pulinto/>.
 
 ### What it is
 
@@ -662,6 +668,12 @@ measured](MEASUREMENTS.md)).
 
 ```
 curl -fsSL https://iresultman.github.io/pulinto/install.sh | bash
+```
+
+If there is no `curl` (a fresh Ubuntu has none), the same with `wget`:
+
+```
+wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
 ```
 
 The command downloads the ready build of the latest release, checks its checksum and installs the program

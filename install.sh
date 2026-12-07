@@ -37,6 +37,9 @@ ru() {
         'Installing the AppIndicator extension (the tray icon):') printf '%s' 'Ставлю расширение AppIndicator (значок в трее):' ;;
         'the AppIndicator extension is not installed: there will be no tray icon, everything else works') printf '%s' 'расширение AppIndicator не установлено: значка в трее не будет, остальное работает' ;;
         'the user systemd is not available; enable by hand: systemctl --user enable --now pulintod, or install with --autostart-desktop') printf '%s' 'systemd пользователя недоступен; включите вручную: systemctl --user enable --now pulintod или установите с --autostart-desktop' ;;
+        'Installing the libraries of the settings window:') printf '%s' 'Ставлю библиотеки окна настроек:' ;;
+        'the libraries are not installed: the settings window will not open, everything else works') printf '%s' 'библиотеки не установлены: окно настроек не откроется, остальное работает' ;;
+        'the settings window needs GTK 4 and libadwaita for Python') printf '%s' 'окну настроек нужны GTK 4 и libadwaita для Python' ;;
         'Done:') printf '%s' 'Сделано:' ;;
         'programs:') printf '%s' 'программы:' ;;
         'data:') printf '%s' 'данные:' ;;
@@ -297,6 +300,23 @@ if [ "$MODE" = user ] && [ "$ENABLE" = 1 ] && [ "$NO_SUDO" = 0 ] \
     fi
 fi
 
+# The settings window is Python with GTK 4 and libadwaita. The .deb and .rpm
+# packages declare them; the archive has to check: Linux Mint comes without the
+# bindings and the window would not open.
+gui_libs_present() {
+    python3 -c 'import gi; gi.require_version("Gtk", "4.0"); gi.require_version("Adw", "1"); from gi.repository import Adw, Gtk' >/dev/null 2>&1
+}
+gui_libs_cmd=()
+if command -v apt-get >/dev/null; then
+    gui_libs_cmd=(sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1)
+elif command -v dnf >/dev/null; then
+    gui_libs_cmd=(sudo dnf install -y python3-gobject gtk4 libadwaita)
+fi
+if [ "$ENABLE" = 1 ] && [ "$NO_SUDO" = 0 ] && [ "${#gui_libs_cmd[@]}" -gt 0 ] && ! gui_libs_present; then
+    say "$(t 'Installing the libraries of the settings window:') ${gui_libs_cmd[*]}"
+    "${gui_libs_cmd[@]}" || warn "$(t 'the libraries are not installed: the settings window will not open, everything else works')"
+fi
+
 # The extensions are turned on by the daemon at its first start for each user
 # (`extensions.rs`): one place for it, also for the .deb and .rpm packages.
 
@@ -331,6 +351,10 @@ if [ "$MODE" = user ] && [ ! -e /etc/udev/rules.d/70-pulinto.rules ] \
     todo=1
     say "  - $(t 'access to /dev/uinput and /dev/input (once, needs sudo):')"
     say "      sudo install -m644 \"$ROOT/data/70-pulinto.rules\" /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger"
+fi
+if ! gui_libs_present; then
+    todo=1
+    say "  - $(t 'the settings window needs GTK 4 and libadwaita for Python')${gui_libs_cmd:+: ${gui_libs_cmd[*]}}"
 fi
 # Corrections work from the first key. Only the extension (per-application rules
 # under Wayland) and the tray icon wait for GNOME to notice a new extension.

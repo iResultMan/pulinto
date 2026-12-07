@@ -60,7 +60,7 @@
     <div class="hero-install-cmd">
       <code>curl -fsSL {{SITE}}/install.sh | bash</code>
     </div>
-    <p class="hint">One command or package installer (.deb, .rpm). Works on X11 and GNOME on Wayland. If a word is missed, a single tap fixes it: <kbd>Alt</kbd> (Apple) or <kbd>Pause/Break</kbd> (PC).</p>
+    <p class="hint">One command or package installer (.deb, .rpm). Works on X11 and GNOME on Wayland. If a word is missed, a single tap fixes it: <kbd>Alt</kbd> (Apple) or <kbd>Pause/Break</kbd> (PC). No <code>curl</code>? <a href="#install">Use <code>wget</code></a>.</p>
   </div>
 
   <div class="demo" role="region" aria-label="Interactive demonstration of automatic layout switching">
@@ -230,6 +230,8 @@
     <div class="onecmd">
       <h3>One command</h3>
       <pre tabindex="0"><code>curl -fsSL {{SITE}}/install.sh | bash</code></pre>
+      <p class="small faint">If there is no <code>curl</code> (a&nbsp;fresh Ubuntu has none), the same with <code>wget</code>:</p>
+      <pre tabindex="0"><code>wget -qO- {{SITE}}/install.sh | bash</code></pre>
       <p class="small faint">Downloads the latest verified binary, verifies its checksum, and installs for your user. Prompts once for sudo password to install the udev keyboard rule. You can <a href="install.sh">inspect the script</a> before running.</p>
     </div>
 
@@ -301,7 +303,7 @@ cd pulinto
 <section class="sec" id="status" aria-labelledby="h-status">
   <div class="wrap split">
     <div>
-      <h2 id="h-status">Status: version 1.0.1</h2>
+      <h2 id="h-status">Status: version 1.0.2</h2>
     </div>
     <div class="body">
       <p>Actively maintained with live field testing underway. What is planned for upcoming releases:</p>
@@ -321,7 +323,7 @@ cd pulinto
     </div>
     <div class="body">
       <h3>Testers on other Linux distributions</h3>
-      <p>Testers are particularly welcome on Red Hat Enterprise Linux, Fedora, AlmaLinux, Rocky, openSUSE, and Arch Linux. Packages are assembled and ready, but field testing has primarily focused on Ubuntu. A quick 10-minute check: install, type mistyped words, send report.</p>
+      <p>Testers are particularly welcome on Red Hat Enterprise Linux, Rocky, openSUSE and Arch Linux, and on real computers with Fedora, AlmaLinux and Linux Mint, where PuLinTo has only been tested in virtual machines so far. A quick 10-minute check: install, type mistyped words, send report.</p>
       <p class="cta"><a class="btn" href="docs/testing/">Testing Guide</a><a href="{{REPO}}/issues/new?template=test_report.yml">Submit report</a></p>
 
       <h3 style="margin-top:2.5rem">Hard words and new languages</h3>

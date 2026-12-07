@@ -2,6 +2,7 @@
 # PuLinTo: one-command installation.
 #
 #   curl -fsSL @SITE@/install.sh | bash
+#   wget -qO- @SITE@/install.sh | bash      (where there is no curl)
 #
 # The script downloads the ready archive of the latest release, checks its
 # checksum and runs the install.sh from the archive. Parameters are passed on

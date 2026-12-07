@@ -14,6 +14,12 @@
 curl -fsSL https://iresultman.github.io/pulinto/install.sh | bash
 ```
 
+Если в системе нет `curl` (так на свежей Ubuntu), то же самое через `wget`:
+
+```
+wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
+```
+
 Файлы: `.deb` (Ubuntu, Debian, Mint), `.rpm` (Fedora, RHEL, AlmaLinux, Rocky) и архив `.tar.gz` для любого Linux. Они лежат на странице [последнего выпуска](https://github.com/iResultMan/pulinto/releases/latest), шаги описаны в разделе «Установка» [руководства](MANUAL.md). Установка один раз спросит пароль администратора: нужно правило доступа к клавиатуре. Больше ничего делать не нужно: помощник запускается сам, в меню приложений появляется ярлык «PuLinTo», в трее значок. Пакеты для Red Hat и родственных систем собраны, но на живых машинах пока не проверялись: [помогите проверить](TESTING.md).
 
 ## Нужно ли что-то делать после установки?
@@ -138,6 +144,12 @@ In a single step: a command in the terminal or an installer file. The command:
 
 ```
 curl -fsSL https://iresultman.github.io/pulinto/install.sh | bash
+```
+
+If there is no `curl` (a fresh Ubuntu has none), the same with `wget`:
+
+```
+wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
 ```
 
 Files: `.deb` (Ubuntu, Debian, Mint), `.rpm` (Fedora, RHEL, AlmaLinux, Rocky) and a `.tar.gz` archive for any Linux. They are on the [latest release](https://github.com/iResultMan/pulinto/releases/latest) page; the steps are in the "Installation" section of the [manual](MANUAL.md). The installation asks for the administrator password once: a keyboard access rule is needed. There is nothing else to do: the helper starts by itself, a "PuLinTo" launcher appears in the application menu and an icon in the tray. The packages for Red Hat and related systems are built but have not been tried on live machines yet: [help us test them](TESTING.md).
