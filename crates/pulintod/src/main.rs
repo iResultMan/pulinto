@@ -604,12 +604,20 @@ fn start_grab_mode(
     // X windows, and XInput sees clicks only over them. There the replacement
     // goes by scan codes with the layout switch in the same key stream, and
     // clicks are read from the kernel. The X11 path does not change.
+    //
+    // Cinnamon takes the same scan codes on X11: it reloads all its shortcuts
+    // on every change of the keymap (about 70 ms each), and XTest delivery
+    // remaps keys for every word — the screen froze and keys were lost.
     let wayland = is_wayland_session();
+    let cinnamon = layout.switches_through_desktop();
     let xinject = if wayland {
         println!(
             "Wayland session: replacement by scan codes, layout through {}",
             layout.name()
         );
+        None
+    } else if cinnamon {
+        println!("Cinnamon: replacement by scan codes, the keymap is left alone");
         None
     } else {
         match pulinto_input::xtest_unicode::XTestUnicodeBackend::new() {
@@ -620,7 +628,7 @@ fn start_grab_mode(
             }
         }
     };
-    let selection = if wayland {
+    let selection = if wayland || cinnamon {
         pulinto_input::xtest_unicode::XTestUnicodeBackend::selection_only()
             .map(Arc::new)
             .map_err(|error| eprintln!("Selection unavailable ({error}): Alt on a selection is off"))

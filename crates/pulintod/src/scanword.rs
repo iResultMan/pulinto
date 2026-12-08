@@ -43,6 +43,9 @@ pub struct ScanWord {
     /// Without it, after `word → Alt → space` the original reading cannot be
     /// told from the shown one, and the cycle cannot be taught correctly after the space.
     original: Option<usize>,
+    /// The key of a quote opened right in front of the word and typed as `@`
+    /// on the wrong layout; it is on the screen but no part of the word yet.
+    quote: Option<(u16, bool)>,
 }
 
 impl ScanWord {
@@ -120,8 +123,45 @@ impl ScanWord {
             .collect()
     }
 
+    /// Remember the opening quote (see [`is_opening_quote`]) typed just
+    /// before the first letter.
+    pub fn note_quote(&mut self, keycode: u16, shift: bool) {
+        self.quote = Some((keycode, shift));
+    }
+
+    /// Take the opening quote into the word that moves to `target`, if its key
+    /// draws a quote there: it is then erased and typed again with the word.
+    pub fn take_in_quote(&mut self, target: &str) -> bool {
+        let Some((keycode, shift)) = self.quote else {
+            return false;
+        };
+        let level = if shift {
+            Level::Shifted
+        } else {
+            Level::Unshifted
+        };
+        let quoted = position_of_keycode(keycode)
+            .and_then(|position| Layout::by_id(target)?.char_at(position, level))
+            == Some('"');
+        if quoted {
+            self.quote = None;
+            self.strokes.insert(
+                0,
+                Stroke {
+                    keycode,
+                    shift,
+                    ambiguous: false,
+                },
+            );
+        }
+        quoted
+    }
+
     pub fn pop(&mut self) {
-        self.strokes.pop();
+        // Nothing but the quote left: Backspace has just taken it away.
+        if self.strokes.pop().is_none() {
+            self.quote = None;
+        }
         if self.strokes.is_empty() {
             self.converted = false;
             self.shown = None;
@@ -134,6 +174,7 @@ impl ScanWord {
         self.converted = false;
         self.shown = None;
         self.original = None;
+        self.quote = None;
     }
 
     pub fn shown_profile(&self) -> Option<usize> {
@@ -318,6 +359,28 @@ pub fn is_at_sign_key<'a>(
     std::iter::once(here)
         .chain(others)
         .any(|layout| layout.char_at(position, level) == Some('@'))
+}
+
+/// A key that draws `@` here and `"` on another layout (Shift+2). Pressed in
+/// front of a word it may be a quote opened on the wrong layout.
+pub fn is_opening_quote<'a>(
+    here: &Layout,
+    others: impl IntoIterator<Item = &'a Layout>,
+    code: u16,
+    shift: bool,
+) -> bool {
+    let level = if shift {
+        Level::Shifted
+    } else {
+        Level::Unshifted
+    };
+    let Some(position) = position_of_keycode(code) else {
+        return false;
+    };
+    here.char_at(position, level) == Some('@')
+        && others
+            .into_iter()
+            .any(|layout| layout.char_at(position, level) == Some('"'))
 }
 
 /// Settle the doubtful keys now that the token is finished.

@@ -388,6 +388,10 @@ pub fn replay_under(
     // uinput event on this Xorg setup, which can split one corrected word
     // between two layouts.
     let aimed = match layout.group_of(target_layout_id) {
+        Some(target) if layout.switches_through_desktop() => {
+            layout.set_group(target).map_err(std::io::Error::other)?;
+            Some(target)
+        }
         Some(target) => {
             layout.set_group(0).map_err(std::io::Error::other)?;
             for _ in 0..target {

@@ -96,7 +96,7 @@ Please report security problems by email, not as a public issue: [SECURITY.md](S
 
 ## State of the project, honestly
 
-Version 1.0.2. Tested on Ubuntu: X11 (XFCE) and GNOME 50 on Wayland; in virtual machines also on Linux Mint 22.3 (Cinnamon, X11), AlmaLinux 10.3 and Fedora 45 (GNOME, Wayland). It has not yet run a full working day in grab mode on every setup; so far it has been checked on a test stand and in live tests. The main open debt: short English words typed in the Russian layout. About twenty of them (`on`, `at`, `it`, `to`…) are fixed on their own, but `in`, `by` and `he` look like Russian abbreviations (`шт.` means "pieces") and are settled only by the words around them. KDE, Sway and other Wayland desktops besides GNOME are not supported yet.
+Version 1.0.3. Tested on Ubuntu: X11 (XFCE) and GNOME 50 on Wayland; in virtual machines also on Linux Mint 22.3 (Cinnamon, X11), AlmaLinux 10.3 and Fedora 45 (GNOME, Wayland). It has not yet run a full working day in grab mode on every setup; so far it has been checked on a test stand and in live tests. The main open debt: short English words typed in the Russian layout. About twenty of them (`on`, `at`, `it`, `to`…) are fixed on their own, but `in`, `by` and `he` look like Russian abbreviations (`шт.` means "pieces") and are settled only by the words around them. KDE, Sway and other Wayland desktops besides GNOME are not supported yet.
 
 ## For developers and licences
 

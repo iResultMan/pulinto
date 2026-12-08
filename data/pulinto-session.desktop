@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=PuLinTo
+Comment=Starts PuLinTo on desktops that never reach graphical-session.target (Cinnamon)
+Exec=sh -c "systemctl --user is-active -q graphical-session.target && exit 0; systemctl --user is-enabled -q pulintod.service || exit 0; systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user restart pulintod.service"
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

@@ -1,13 +1,14 @@
-PuLinTo 1.0.2: окно настроек на Linux Mint.
+PuLinTo 1.0.3: два важных исправления для Linux Mint.
 
-- Установка одной командой и из архива сама ставит библиотеки окна настроек (GTK 4 и libadwaita), если их нет. Раньше, например на Linux Mint, окно настроек не открывалось.
-- В инструкциях появилась команда с `wget` для систем без `curl` (так на свежей Ubuntu).
-
-Сама программа и словари не менялись: если окно настроек у вас открывается, обновляться не обязательно.
+- Linux Mint: после выхода из системы или перезагрузки программа не запускалась сама. Так было во всех прежних версиях. Исправлено.
+- Linux Mint 22.3 (Cinnamon): во время замены слова рабочий стол мог замереть, а буквы пропасть. Исправлено. Если у вас Mint, обновитесь. Mint 22.2 и старше это исправление не охватывает, на них программа не проверялась.
+- Русские слова после английских снова исправляются: `tot` → `еще`, `dct` → `всех`.
+- Короткое слово перед исправленным переходит вместе с ним: `lf ns ghfd` → `да ты прав`.
+- Исправлены `GPT-4`, `Edit2:` и кавычка перед словом, набранные не в той раскладке.
 
 Чтобы обновиться, повторите установку одним из способов ниже: правила и настройки сохранятся.
 
-PuLinTo 1.0.2. Один из трёх способов установки (подробно: https://github.com/iResultMan/pulinto#установка-одной-командой).
+PuLinTo 1.0.3. Один из трёх способов установки (подробно: https://github.com/iResultMan/pulinto#установка-одной-командой).
 
 **Одной командой в терминале:**
 
@@ -33,16 +34,17 @@ wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
 
 ---
 
-PuLinTo 1.0.2: the settings window on Linux Mint.
+PuLinTo 1.0.3: two important fixes for Linux Mint.
 
-- Installing with one command or from the archive now brings the libraries of the settings window (GTK 4 and libadwaita) when they are missing. Before, for example on Linux Mint, the window did not open.
-- The instructions have a `wget` command for systems without `curl` (a fresh Ubuntu has none).
-
-The program itself and the dictionaries have not changed: if the settings window opens for you, there is no need to update.
+- Linux Mint: after logging out or rebooting the program did not start by itself. All earlier versions had this. Fixed.
+- Linux Mint 22.3 (Cinnamon): replacing a word could freeze the desktop and lose letters. Fixed. If you use Mint, please update. Mint 22.2 and older are not covered by this fix and have not been tested.
+- Russian words typed after English ones are corrected again: `tot` → `еще`, `dct` → `всех`.
+- A short word before a corrected one moves with it: `lf ns ghfd` → `да ты прав`.
+- `GPT-4`, `Edit2:` and an opening quote typed on the wrong layout are handled.
 
 To update, install again in any of the ways below: your rules and settings are kept.
 
-PuLinTo 1.0.2. One of three ways to install (details: https://github.com/iResultMan/pulinto/blob/main/README_EN.md#install-with-one-command).
+PuLinTo 1.0.3. One of three ways to install (details: https://github.com/iResultMan/pulinto/blob/main/README_EN.md#install-with-one-command).
 
 **With one command in a terminal:**
 

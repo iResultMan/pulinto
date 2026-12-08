@@ -135,6 +135,7 @@ if [ "$MODE" = system ]; then
     ICON_DIR=/usr/local/share/icons/hicolor/scalable/apps
     UNIT_DIR=/etc/systemd/user
     UDEV_DIR=/etc/udev/rules.d
+    AUTOSTART_DIR=/etc/xdg/autostart
     if [ "$(id -u)" -eq 0 ]; then SUDO=(); else SUDO=(sudo); fi
 else
     if [ "$(id -u)" -eq 0 ]; then
@@ -263,6 +264,15 @@ X-GNOME-Autostart-enabled=true
 DESKTOP
 elif [ "$MODE" = user ] && [ -e "$AUTOSTART_DIR/pulinto.desktop" ]; then
     warn "$(tf '%s/pulinto.desktop already exists: with the systemd unit the daemon would start twice. Delete the file or install with --autostart-desktop' "$AUTOSTART_DIR")"
+fi
+
+# Cinnamon and some other desktops never reach graphical-session.target, so the
+# enabled unit would not start at login there. This entry starts it for them.
+if [ "$AUTOSTART_DESKTOP" = 1 ]; then
+    run rm -f "$AUTOSTART_DIR/pulinto-session.desktop"
+elif [ "$MODE" = system ] || [ "$ENABLE" = 1 ]; then
+    run install -d "$AUTOSTART_DIR"
+    run install -m644 "$ROOT/data/pulinto-session.desktop" "$AUTOSTART_DIR/pulinto-session.desktop"
 fi
 
 # Access to the keyboard needs a udev rule, and a rule is a system file: ask

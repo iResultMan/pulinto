@@ -8,6 +8,7 @@
 //! first profile we know about" is what made the daemon read Russian typing as
 //! Latin. Ask for a name; use a group only to address the server.
 
+pub mod cinnamon;
 pub mod gnome;
 pub mod wayland;
 pub mod x11;
@@ -77,6 +78,13 @@ pub trait LayoutController: Send + Sync {
         None
     }
 
+    /// True when the desktop undoes a switch it was not told about (Cinnamon):
+    /// [`LayoutController::set_group`] then goes through it and reaches any
+    /// group in one step, and nothing is delivered by remapping keys.
+    fn switches_through_desktop(&self) -> bool {
+        false
+    }
+
     /// The daemon has just typed a switch to `group`. Backends that learn of
     /// switches late record it at once, so the next read is not stale.
     fn note_group(&self, _group: u8) {}
@@ -103,7 +111,8 @@ pub trait LayoutController: Send + Sync {
 /// Under Wayland that is the desktop: GNOME's own input sources, or the blind
 /// toggle when GNOME cannot be reached. On X11 it is XKB, which the controller
 /// reads by layout name rather than group number, so an IBus engine switch that
-/// rebuilds the keymap does not confuse it. The blind toggle is the last resort.
+/// rebuilds the keymap does not confuse it; on Cinnamon the switch itself goes
+/// through the desktop. The blind toggle is the last resort.
 pub fn create_default_layout_controller() -> Box<dyn LayoutController> {
 
     // The stand runs against a dummy X server where `latch_lock_state` is
@@ -123,6 +132,11 @@ pub fn create_default_layout_controller() -> Box<dyn LayoutController> {
             return Box::new(gnome);
         }
         return Box::new(wayland::WaylandLayoutController::new());
+    }
+    if env::var("XDG_CURRENT_DESKTOP").is_ok_and(|desktop| desktop.contains("Cinnamon")) {
+        if let Ok(cinnamon) = cinnamon::CinnamonLayoutController::new() {
+            return Box::new(cinnamon);
+        }
     }
     if let Ok(x11) = x11::X11LayoutController::new() {
         return Box::new(x11);

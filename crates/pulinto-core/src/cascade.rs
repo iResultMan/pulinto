@@ -150,6 +150,12 @@ pub fn decide_with<P: LanguageProfile>(
     // whether another layout reads the token as letters alone.
     let letters_elsewhere = reads_as_letters_elsewhere(raw_word, profiles, current);
     if let Some(reason) = stop_rules::check_with(raw_word, letters_elsewhere) {
+        if reason == stop_rules::StopReason::EmbeddedDigits {
+            if let Some(target) = mark_after_number(raw_word, profiles, current, context_langs, thresholds)
+            {
+                return switch_to(target, Stage::Dictionary);
+            }
+        }
         return keep(Stage::StopRule(reason));
     }
 
@@ -258,12 +264,13 @@ pub fn decide_with<P: LanguageProfile>(
         // Both readings are real words — the `dyer`/`внук` situation, which at
         // three letters is not rare but routine. The language of the text
         // before the word is the first judge: Russian text, a Russian word
-        // typed on the Russian layout — it stays, however common its English
-        // shadow (`рук` against `her`); English text before an English word
-        // typed on the Russian layout — it moves. Only without that context
-        // does frequency decide, and then the alternative must be far more
-        // common; a tie stays put, because a false conversion costs more
-        // than a miss.
+        // typed on the Russian layout — it stays while its English shadow is
+        // of comparable standing (`рук` against `her`); English text before
+        // an English word typed on the Russian layout — it moves. Without
+        // that context, or against a reading hundreds of times more common
+        // (`tot` 11 against `еще` 6 544 after English words), frequency
+        // decides, and then the alternative must be far more common; a tie
+        // stays put, because a false conversion costs more than a miss.
         (Some(mine), Some((index, theirs))) => {
             let target_id = profiles[index].layout().id;
             // One word is not a context: `у GGG все` has English right before
@@ -280,7 +287,17 @@ pub fn decide_with<P: LanguageProfile>(
                 && theirs >= COLLISION_TARGET_MIN
                 && theirs.saturating_mul(COLLISION_CONTEXT_RATIO) >= mine;
             let by_frequency = theirs >= mine.saturating_mul(thresholds.margin);
-            let mut decision = if settled == Some(current_layout.id) {
+            // The same bound the other way: context keeps the typed word only
+            // against a reading of comparable standing. English list noise
+            // (`tot`, `dct`, `yb`) is no reason to leave `еще`, `всех`, `них`
+            // in Latin after an English word. A reading that is the same text
+            // (`per` in English and Italian) changes nothing on screen, and
+            // the lists of two languages are not counted on one scale: there
+            // context keeps the word whatever the counts.
+            let same_text = hypothesis_for(word, current_layout, profiles[index].layout()) == word;
+            let held_by_context = settled == Some(current_layout.id)
+                && (same_text || mine.saturating_mul(COLLISION_CONTEXT_RATIO) >= theirs);
+            let mut decision = if held_by_context {
                 keep(Stage::Dictionary)
             } else if by_context || by_frequency {
                 switch_to(profiles[index], Stage::Dictionary)
@@ -676,7 +693,8 @@ const COLLISION_TARGET_MIN: u64 = 5;
 /// And how much rarer than the typed word that reading may be: within this
 /// factor context decides, beyond it the typed word stands (`are` 66 143
 /// against `фку` 13 is 5 000×; `her` against `рук` is 63×; `far` against
-/// `афк` 175× stays).
+/// `афк` 175× stays). The same factor bounds context that agrees with the
+/// typed word: beyond it frequency decides (`tot` 11 against `еще` 6 544).
 const COLLISION_CONTEXT_RATIO: u64 = 100;
 
 /// The language the text before the word is in, when the last two words
@@ -812,8 +830,45 @@ fn abbreviation_target<'a, P: LanguageProfile>(
         .map(|(_, profile)| *profile)
 }
 
-/// A listed Latin abbreviation typed on the wrong layout, with at most one
-/// mark after it that is a letter here (`ШЗю` is `IP.`).
+/// `Увше2Ж` is `Edit2:`: the last key is a letter here and a mark there, so
+/// the digit in front of it closes the word instead of sitting inside it. The
+/// word is judged without that key and moves only if it moves by itself.
+fn mark_after_number<'a, P: LanguageProfile>(
+    raw_word: &str,
+    profiles: &[&'a P],
+    current: usize,
+    context_langs: &[&str],
+    thresholds: &Thresholds,
+) -> Option<&'a P> {
+    let (last, _) = raw_word.char_indices().next_back()?;
+    let stem = &raw_word[..last];
+    if !stem.ends_with(|ch: char| ch.is_ascii_digit()) {
+        return None;
+    }
+    let decision = decide_with(stem, profiles, current, context_langs, thresholds);
+    if !decision.convert {
+        return None;
+    }
+    let target = *profiles
+        .iter()
+        .find(|profile| profile.layout().id == decision.layout_id)?;
+    convert(raw_word, profiles[current].layout(), target.layout())
+        .ends_with(['.', ',', ';', ':', '!', '?'])
+        .then_some(target)
+}
+
+/// The token without a number at its end and the hyphen before it: `ПЗЕ-4` is
+/// `GPT-4`, and the digits and the hyphen read the same on both layouts.
+fn without_number(token: &str) -> &str {
+    let head = token.trim_end_matches(|ch: char| ch.is_ascii_digit());
+    if head.len() == token.len() {
+        return token;
+    }
+    head.strip_suffix('-').unwrap_or(head)
+}
+
+/// A listed Latin abbreviation typed on the wrong layout, with a number
+/// (`ПЗЕ-4`) and at most one mark that is a letter here (`ШЗю` is `IP.`).
 fn abbreviation_elsewhere<'a, P: LanguageProfile>(
     raw_word: &str,
     profiles: &[&'a P],
@@ -826,11 +881,13 @@ fn abbreviation_elsewhere<'a, P: LanguageProfile>(
     }
     // Try the whole token first, then the token without its last key when
     // that key reads as a mark in the other layout.
-    if let Some(target) = abbreviation_target(raw_word, profiles, current, context_langs) {
+    if let Some(target) =
+        abbreviation_target(without_number(raw_word), profiles, current, context_langs)
+    {
         return Some(target);
     }
     let core: String = raw_word.chars().take(count - 1).collect();
-    let target = abbreviation_target(&core, profiles, current, context_langs)?;
+    let target = abbreviation_target(without_number(&core), profiles, current, context_langs)?;
     let reading = convert(raw_word, profiles[current].layout(), target.layout());
     let last = reading.chars().last()?;
     (".,;:!?".contains(last)).then_some(target)
@@ -1140,6 +1197,17 @@ mod tests {
         // One English word inside Russian text is not a context: frequency rules.
         assert!(decide("рук", &profiles, 1, &["us", "ru"]).convert, "margin: 20 000 against 300");
         assert!(!decide("her", &profiles, 0, &["ru", "us"]).convert);
+        // Agreeing context does not hold a typed word against a reading
+        // hundreds of times more common: `tot` after English words is `еще`.
+        us.words.push("tot".into());
+        us.frequencies.insert("tot".into(), 11);
+        ru.words.push("еще".into());
+        ru.frequencies.insert("еще".into(), 6_544);
+        let profiles = [&us, &ru];
+        let after_english = decide("tot", &profiles, 0, &["us", "us"]);
+        assert!(after_english.convert);
+        assert_eq!(after_english.text, "еще");
+        assert!(!after_english.doubtful, "context was there, it was outweighed");
     }
 
     /// `HBF` after English text is an English acronym nobody has listed, not
@@ -1247,6 +1315,33 @@ mod tests {
     }
 
     /// `шз-адрес`: the abbreviation moves, the Russian word does not.
+    #[test]
+    fn a_listed_abbreviation_keeps_its_number() {
+        let us = us();
+        let ru = ru();
+        let profiles = [&us, &ru];
+        for (typed, meant) in [("ПЗЕ-4", "GPT-4"), ("ПЗЕ4", "GPT4"), ("ПЗЕ-4ю", "GPT-4.")] {
+            let decision = decide(typed, &profiles, 1, &[]);
+            assert_eq!((decision.convert, decision.text.as_str()), (true, meant), "{typed}");
+        }
+        // Russian designations are not on the list.
+        for typed in ["МИ-8", "АК-47", "ТУ-154", "СУ-27"] {
+            assert!(!decide(typed, &profiles, 1, &[]).convert, "{typed}");
+        }
+    }
+
+    #[test]
+    fn a_digit_before_a_closing_mark_is_not_inside_the_word() {
+        let us = us();
+        let ru = ru();
+        let profiles = [&us, &ru];
+        let decision = decide("судд2Ж", &profiles, 1, &[]);
+        assert_eq!((decision.convert, decision.text.as_str()), (true, "cell2:"));
+        // The last key reads as a letter there too, or there is no word before it.
+        assert!(!decide("судд2ы", &profiles, 1, &[]).convert);
+        assert!(!decide("1964ю", &profiles, 1, &["us", "us"]).convert);
+    }
+
     #[test]
     fn a_latin_abbreviation_before_a_hyphen_and_a_russian_word_is_a_compound() {
         let us = Profile::new("us", alphabet("us"), &[], &[]);

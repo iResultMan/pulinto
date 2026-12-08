@@ -68,7 +68,7 @@ install -m755 "$BIN_DIR/pulintod" "$BIN_DIR/pulinto" "$T/bin/"
 install -m755 "$ROOT/gui/pulinto-settings" "$T/gui/"
 install -m755 "$ROOT/install.sh" "$ROOT/uninstall.sh" "$T/"
 install -m644 "$ROOT/README.md" "$ROOT/README_EN.md" "$ROOT/NOTICE" "$ROOT/LICENSE-MIT" "$ROOT/LICENSE-APACHE" "$ROOT/LICENSE-CC-BY-4.0" "$T/"
-install -m644 "$ROOT/data/70-pulinto.rules" "$ROOT/data/ru.pulinto.Settings.desktop" "$ROOT/data/pulintod.service" "$T/data/"
+install -m644 "$ROOT/data/70-pulinto.rules" "$ROOT/data/ru.pulinto.Settings.desktop" "$ROOT/data/pulintod.service" "$ROOT/data/pulinto-session.desktop" "$T/data/"
 install -d "$T/data/icons"
 install -m644 "$ROOT/data/icons/ru.pulinto.Settings.svg" "$T/data/icons/"
 copy_data "$T/data"
@@ -82,7 +82,7 @@ if has_format deb && command -v dpkg-deb >/dev/null; then
     D="$WORK/deb"
     install -d "$D/DEBIAN" "$D/usr/bin" "$D/usr/share/pulinto" "$D/usr/lib/udev/rules.d" \
         "$D/usr/share/applications" "$D/usr/share/icons/hicolor/scalable/apps" \
-        "$D/usr/share/gnome-shell/extensions" "$D/usr/lib/systemd/user" "$D/usr/share/doc/pulinto"
+        "$D/usr/share/gnome-shell/extensions" "$D/usr/lib/systemd/user" "$D/usr/share/doc/pulinto" "$D/etc/xdg/autostart"
     install -m755 "$BIN_DIR/pulintod" "$BIN_DIR/pulinto" "$D/usr/bin/"
     install -m755 "$ROOT/gui/pulinto-settings" "$D/usr/bin/"
     copy_data "$D/usr/share/pulinto"
@@ -92,6 +92,7 @@ if has_format deb && command -v dpkg-deb >/dev/null; then
     cp -a "$ROOT/gnome-extension/pulinto@pulinto.ru" "$D/usr/share/gnome-shell/extensions/"
     sed 's#^ExecStart=.*#ExecStart=/usr/bin/pulintod#' "$ROOT/data/pulintod.service" > "$D/usr/lib/systemd/user/pulintod.service"
     chmod 644 "$D/usr/lib/systemd/user/pulintod.service"
+    install -m644 "$ROOT/data/pulinto-session.desktop" "$D/etc/xdg/autostart/"
     install -m644 "$ROOT/README.md" "$ROOT/README_EN.md" "$ROOT/NOTICE" "$ROOT/LICENSE-MIT" "$ROOT/LICENSE-APACHE" "$ROOT/LICENSE-CC-BY-4.0" "$D/usr/share/doc/pulinto/"
     cat > "$D/usr/share/doc/pulinto/copyright" <<COPYRIGHT
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/

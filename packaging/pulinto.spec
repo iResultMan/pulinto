@@ -35,7 +35,7 @@ install -d %{buildroot}%{_bindir} %{buildroot}%{_datadir}/pulinto \
     %{buildroot}%{_prefix}/lib/udev/rules.d %{buildroot}%{_datadir}/applications \
     %{buildroot}%{_datadir}/icons/hicolor/scalable/apps \
     %{buildroot}%{_datadir}/gnome-shell/extensions %{buildroot}%{_prefix}/lib/systemd/user \
-    %{buildroot}%{_docdir}/pulinto
+    %{buildroot}%{_docdir}/pulinto %{buildroot}%{_sysconfdir}/xdg/autostart
 install -m755 bin/pulintod bin/pulinto %{buildroot}%{_bindir}/
 install -m755 gui/pulinto-settings %{buildroot}%{_bindir}/
 cp -a data/dict data/languages data/locale %{buildroot}%{_datadir}/pulinto/
@@ -44,6 +44,7 @@ install -m644 data/ru.pulinto.Settings.desktop %{buildroot}%{_datadir}/applicati
 install -m644 data/icons/ru.pulinto.Settings.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/
 cp -a gnome-extension/pulinto@pulinto.ru %{buildroot}%{_datadir}/gnome-shell/extensions/
 sed 's#^ExecStart=.*#ExecStart=%{_bindir}/pulintod#' data/pulintod.service > %{buildroot}%{_prefix}/lib/systemd/user/pulintod.service
+install -m644 data/pulinto-session.desktop %{buildroot}%{_sysconfdir}/xdg/autostart/
 install -m644 README.md README_EN.md NOTICE LICENSE-MIT LICENSE-APACHE LICENSE-CC-BY-4.0 %{buildroot}%{_docdir}/pulinto/
 
 %post
@@ -90,6 +91,7 @@ fi
 %{_datadir}/icons/hicolor/scalable/apps/ru.pulinto.Settings.svg
 %{_datadir}/gnome-shell/extensions/pulinto@pulinto.ru
 %{_prefix}/lib/systemd/user/pulintod.service
+%{_sysconfdir}/xdg/autostart/pulinto-session.desktop
 %doc %{_docdir}/pulinto/README.md
 %doc %{_docdir}/pulinto/README_EN.md
 %license %{_docdir}/pulinto/NOTICE
@@ -98,6 +100,11 @@ fi
 %license %{_docdir}/pulinto/LICENSE-CC-BY-4.0
 
 %changelog
+* Tue Dec 08 2026 PuLinTo - 1.0.3-1
+- Cinnamon: no frozen desktop and no lost letters on replacement.
+- Cinnamon: the daemon starts at login again.
+- Better word decisions after English words, before numbers and quotes.
+
 * Mon Dec 07 2026 PuLinTo - 1.0.2-1
 - The installer brings the settings window libraries.
 

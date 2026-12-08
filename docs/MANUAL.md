@@ -2,7 +2,7 @@
 
 [English version below](#english)
 
-Версия 1.0.2, декабрь 2026. Руководство описывает то, что есть в программе сейчас, а не планы. Сайт проекта: <https://iresultman.github.io/pulinto/>.
+Версия 1.0.3, декабрь 2026. Руководство описывает то, что есть в программе сейчас, а не планы. Сайт проекта: <https://iresultman.github.io/pulinto/>.
 
 ## Что это
 
@@ -639,7 +639,7 @@ cd pulinto
 
 ## English
 
-Version 1.0.2, December 2026. The manual describes what the program has now, not plans. Project site: <https://iresultman.github.io/pulinto/>.
+Version 1.0.3, December 2026. The manual describes what the program has now, not plans. Project site: <https://iresultman.github.io/pulinto/>.
 
 ### What it is
 

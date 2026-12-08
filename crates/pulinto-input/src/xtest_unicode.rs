@@ -311,10 +311,11 @@ impl XTestUnicodeBackend {
         Self::connect(true)
     }
 
-    /// Only the PRIMARY watch, for Wayland: there the X server is Xwayland,
-    /// which mutter keeps in sync with the Wayland selection, but XTest input
-    /// would reach X windows only — so nothing is ever typed through this one,
-    /// and it does not even touch the XTest keyboard on start.
+    /// Only the PRIMARY watch, for the sessions where nothing is typed through
+    /// XTest (Wayland, Cinnamon), so it does not even touch the XTest keyboard
+    /// on start. Under Wayland the X server is Xwayland, which mutter keeps in
+    /// sync with the Wayland selection, but XTest input would reach X windows
+    /// only.
     pub fn selection_only() -> Result<Self, InputError> {
         Self::connect(false)
     }
@@ -348,12 +349,12 @@ impl XTestUnicodeBackend {
         // any input.  Releases are idempotent and do not touch the physical or
         // PuLinTo uinput keyboards.
         if !deliver {
-            println!("PRIMARY: watching the selection through Xwayland");
+            println!("PRIMARY: watching the selection only");
             return Ok(backend);
         }
         backend.release_xtest_modifiers()?;
         println!(
-            "XTest PRIMARY watching is ready (no text is typed through XTest; {} spare keycodes)",
+            "XTest delivery is ready ({} spare keycodes)",
             backend.scratch_kcs.len()
         );
         Ok(backend)

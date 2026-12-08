@@ -180,16 +180,18 @@ impl std::ops::DerefMut for Context {
 ///
 /// "No word" for two letters is the short-word table *and* the frequency list:
 /// the list holds `vs`, `bp`, `dj` as genuine entries. Such a form is rewritten
-/// only when the target is overwhelmingly more common — `bp` (78) against `из`
-/// (43 701) yes, `vs` (385) against `мы` (10 893) no: "Russia vs Украина" is
-/// real text, and a wrong rewrite costs more than a missed one.
+/// only when the target is far more common — 20 times: `bp` (78) against `из`
+/// (43 701) yes, `vs` (385) against `мы` (10 893) yes; `ye` is in the
+/// short-word table and stays. The tail is only rewritten in front of a word
+/// typed on the wrong layout, so "Russia vs Украина" typed as meant is never
+/// touched; `vs` goes only when the word after it was typed in Latin too.
 fn tail_to_rewrite<'a>(
     tail: &'a [ShortWordBehind],
     profiles: &[Profile],
     to: usize,
 ) -> &'a [ShortWordBehind] {
     use pulinto_core::cascade::LanguageProfile;
-    const MARGIN: u64 = 50;
+    const MARGIN: u64 = 20;
     let target = &profiles[to];
     let fits = |behind: &ShortWordBehind| {
         let typed = &profiles[behind.shown];
@@ -828,7 +830,7 @@ pub fn run(ctx: Arc<GrabContext>, mut keyboard: GrabbedKeyboard) -> RunExit {
                         continue;
                     }
                     let word_key = letter
-                        || match scanword::classify(here, others, code, shift_down) {
+                        || match scanword::classify(here, others.clone(), code, shift_down) {
                             scanword::KeyRole::Letter => true,
                             scanword::KeyRole::Ambiguous(_) => {
                                 // Punctuation here, a letter on another layout
@@ -850,6 +852,8 @@ pub fn run(ctx: Arc<GrabContext>, mut keyboard: GrabbedKeyboard) -> RunExit {
                         let _ = ctx.injector.forward(&[event]);
                         word.push(code, shift_down);
                     } else if pulinto_input::injector::position_of_keycode(code).is_some() {
+                        let quote = word.is_empty()
+                            && scanword::is_opening_quote(here, others, code, shift_down);
                         handle_delimiter(
                             &ctx,
                             &mut word,
@@ -859,6 +863,9 @@ pub fn run(ctx: Arc<GrabContext>, mut keyboard: GrabbedKeyboard) -> RunExit {
                             event,
                             shift_down,
                         );
+                        if quote {
+                            word.note_quote(code, shift_down);
+                        }
                     } else {
                         let _ = ctx.injector.forward(&[event]);
                     }
@@ -1322,6 +1329,10 @@ fn handle_delimiter(
 
     let mut delimiter_sent = false;
     if decision.convert {
+        // A quote opened on the wrong layout moves with the word.
+        if word.take_in_quote(decision.layout_id) {
+            decision.text.insert(0, '"');
+        }
         pulinto_core::diag!(
             "Replacement: {} characters, {} → {} (stage: {:?}, decided in {} ms)",
             text.chars().count(),
@@ -2300,6 +2311,15 @@ fn activate_target_layout(
         return Ok(());
     };
 
+    if ctx.layout.switches_through_desktop() {
+        ctx.layout
+            .set_group(target_group)
+            .map_err(|error| error.to_string())?;
+        ctx.injector.wait_for_layout();
+        pulinto_core::diag!("layout activated: {layout_id} → group {target_group}");
+        return Ok(());
+    }
+
     ctx.layout.set_group(0).map_err(|error| error.to_string())?;
 
     let shift_down = held_modifiers.iter().any(|code| *code == 42 || *code == 54);
@@ -2430,10 +2450,22 @@ mod tests {
         // D: `d` on US, `в` on Russian.
         let tail = [behind(&[32], us)];
         assert_eq!(tail_to_rewrite(&tail, &profiles, ru).len(), 1);
+        // `ok lf ns ghfd` → `ok да ты прав`: `vs`, `ns` are in the English
+        // list, but the Russian readings are twenty times more common.
+        let tail = [behind(&[38, 33], us), behind(&[49, 31], us)];
+        assert_eq!(tail_to_rewrite(&tail, &profiles, ru).len(), 2);
+        let tail = [behind(&[47, 31], us)];
+        assert_eq!(tail_to_rewrite(&tail, &profiles, ru).len(), 1);
+        // Shift+C: `C` / `С` — a Russian sentence may start with it.
+        let capital = ShortWordBehind {
+            strokes: vec![(46, true)],
+            shown: us,
+            doubtful: false,
+        };
+        assert_eq!(tail_to_rewrite(std::slice::from_ref(&capital), &profiles, ru).len(), 1);
     }
 
-    /// A word in its own layout stays: `в` typed on Russian is not `d`, and
-    /// `vs` is real English even before a Russian word.
+    /// A word in its own layout stays: `в` typed on Russian is not `d`.
     #[test]
     fn a_real_short_word_is_not_rewritten() {
         let profiles = pulinto_data::profile::all();
@@ -2441,11 +2473,6 @@ mod tests {
         let ru = profiles.iter().position(|p| p.layout_id() == "ru").unwrap();
         let tail = [behind(&[32], ru)];
         assert!(tail_to_rewrite(&tail, &profiles, us).is_empty());
-        if profiles[us].has_word_list() {
-            // V, S: `vs` / `мы`.
-            let tail = [behind(&[47, 31], us)];
-            assert!(tail_to_rewrite(&tail, &profiles, ru).is_empty());
-        }
         // Only the words nearest the caret go: a real word stops the walk.
         // `d в` → D(us) then D(ru): the nearer one is real, nothing moves.
         let tail = [behind(&[32], us), behind(&[32], ru)];

@@ -59,7 +59,7 @@ if [ "$MODE" = system ]; then
     APPS_DIR=/usr/local/share/applications
     ICON_DIR=/usr/local/share/icons/hicolor/scalable/apps
     UNIT_DIR=/etc/systemd/user
-    EXTRA=(/etc/udev/rules.d/70-pulinto.rules)
+    EXTRA=(/etc/udev/rules.d/70-pulinto.rules /etc/xdg/autostart/pulinto-session.desktop)
     if [ "$(id -u)" -eq 0 ]; then SUDO=(); else SUDO=(sudo); fi
 else
     DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -75,6 +75,7 @@ else
     if grep -qxE "Exec=\"?$BIN/pulintod\"?" "$CONFIG_HOME/autostart/pulinto.desktop" 2>/dev/null; then
         EXTRA=("$CONFIG_HOME/autostart/pulinto.desktop")
     fi
+    EXTRA+=("$CONFIG_HOME/autostart/pulinto-session.desktop")
     SUDO=()
     if command -v systemctl >/dev/null; then
         # failures are fine: the unit may not exist or the user bus may be absent
