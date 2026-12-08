@@ -127,14 +127,7 @@ impl Registry {
     }
 
     pub fn path() -> PathBuf {
-        let base = std::env::var("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| {
-                PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
-                    .join(".local")
-                    .join("share")
-            });
-        base.join("pulinto").join("reports.jsonl")
+        crate::paths::data_dir().join("reports.jsonl")
     }
 }
 

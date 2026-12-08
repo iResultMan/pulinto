@@ -23,3 +23,22 @@ jobs:
         run: cargo test --release --workspace
       - name: Interface translations
         run: python3 -I tools/i18n/check.py
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Rust targets
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Packaging tests
+        run: python3 -I -m unittest discover -s packaging/macos
+      - name: Build the DMG
+        run: packaging/macos/make-dmg.sh --out dist
+      - name: Minimum macOS version of the Intel slice
+        run: |
+          otool -arch x86_64 -l target/macos-universal/pulintod \
+            | grep -A4 -E 'LC_VERSION_MIN_MACOSX|LC_BUILD_VERSION' \
+            | grep -E '(version|minos) 10\.15'

@@ -22,40 +22,10 @@ use std::time::Duration;
 use evdev::uinput::{VirtualDevice, VirtualDeviceBuilder};
 use evdev::{AttributeSet, EventType, InputEvent, Key};
 
-pub const KEY_BACKSPACE: u16 = 14;
-pub const KEY_LEFTSHIFT: u16 = 42;
-pub const KEY_LEFTALT: u16 = 56;
-pub const KEY_SPACE: u16 = 57;
-pub const KEY_LEFT: u16 = 105;
-pub const KEY_RIGHT: u16 = 106;
-
-/// The three independent delays.
-///
-/// A single delay defaulting to zero is a common design and is known for
-/// mangling text; keyd documents its own delay as being there "to avoid
-/// overflowing the input buffer on some systems". Both point the same way:
-/// without pauses, applications drop characters.
-#[derive(Debug, Clone, Copy)]
-pub struct Timing {
-    /// Between press and release of one key, and between consecutive keys.
-    pub key_hold_ms: u64,
-    /// After the last Backspace, before anything else.
-    pub post_backspace_ms: u64,
-    /// After switching the layout, before replaying keys. The layout change
-    /// travels over the X11 socket while our keys go through a kernel device —
-    /// independent channels, so this is a margin, not a handshake.
-    pub switch_delay_ms: u64,
-}
-
-impl Default for Timing {
-    fn default() -> Self {
-        Self {
-            key_hold_ms: 8,
-            post_backspace_ms: 10,
-            switch_delay_ms: 50,
-        }
-    }
-}
+pub use crate::keymap::{
+    position_of_keycode, Timing, KEY_BACKSPACE, KEY_LEFT, KEY_LEFTALT, KEY_LEFTSHIFT, KEY_RIGHT,
+    KEY_SPACE,
+};
 
 pub struct Injector {
     device: Mutex<VirtualDevice>,
@@ -503,14 +473,6 @@ impl Injector {
         }
         Ok(())
     }
-}
-
-/// Position of a physical key in the 47-key alphanumeric block, or `None` for
-/// keys outside it. Inverse of `POSITION_TO_EVDEV_KEYCODE`.
-pub fn position_of_keycode(keycode: u16) -> Option<usize> {
-    crate::evdev::POSITION_TO_EVDEV_KEYCODE
-        .iter()
-        .position(|code| *code == keycode)
 }
 
 #[cfg(test)]

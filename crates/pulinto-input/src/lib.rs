@@ -1,13 +1,20 @@
 //! Input interception and synthesis traits and implementations.
 
+pub mod keymap;
+pub mod mac_keymap;
+
+#[cfg(target_os = "linux")]
 pub mod capture;
-pub mod grab;
-pub mod injector;
+#[cfg(target_os = "linux")]
 pub mod evdev;
+#[cfg(target_os = "linux")]
+pub mod grab;
+#[cfg(target_os = "linux")]
+pub mod injector;
+#[cfg(target_os = "linux")]
 pub mod x11;
+#[cfg(target_os = "linux")]
 pub mod xtest_unicode;
-
-
 
 #[derive(Debug, thiserror::Error)]
 pub enum InputError {
@@ -32,6 +39,7 @@ pub trait InputBackend: Send + Sync {
     fn send_right(&self) -> Result<(), InputError>;
 }
 
+#[cfg(target_os = "linux")]
 pub fn create_default_backend() -> Box<dyn InputBackend> {
     // Dynamic X11 keycode remapping is not a safe text transport. Chromium and
     // some GTK clients can interpret a remapped key by its cached/physical

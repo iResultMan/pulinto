@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use crate::i18n::tr;
-use pulinto_input::capture::APPLE_VENDOR_ID;
+use pulinto_input::keymap::APPLE_VENDOR_ID;
 use tokio::sync::oneshot;
 
 const SHIFT: [u16; 2] = [42, 54];
@@ -377,7 +377,7 @@ impl Chord {
         let key = key_name(self.code)
             .map(|(_, label)| label)
             .unwrap_or_else(|| {
-                pulinto_input::injector::position_of_keycode(self.code)
+                pulinto_input::keymap::position_of_keycode(self.code)
                     .and_then(|position| {
                         pulinto_core::layout::Layout::by_id("us")?
                             .char_at(position, pulinto_core::layout::Level::Unshifted)
@@ -444,7 +444,7 @@ fn keycode_of(text: &str) -> Option<u16> {
     if chars.next().is_none() {
         let layout = pulinto_core::layout::Layout::by_id("us")?;
         let (position, _) = layout.position_of(ch)?;
-        return pulinto_input::evdev::POSITION_TO_EVDEV_KEYCODE
+        return pulinto_input::keymap::POSITION_TO_EVDEV_KEYCODE
             .get(position)
             .copied();
     }
@@ -922,7 +922,7 @@ impl HotkeyStore {
     /// keyboard, so for "auto" it goes by whether an Apple keyboard is attached.
     pub fn toggle_label(&self) -> Option<String> {
         let vendor = match self.inner.read().unwrap().choice {
-            Choice::Auto if pulinto_input::capture::apple_keyboard_present() => APPLE_VENDOR_ID,
+            Choice::Auto if apple_keyboard_present() => APPLE_VENDOR_ID,
             _ => 0,
         };
         self.set_for(vendor).first_label(Action::ToggleApp)
@@ -1235,6 +1235,17 @@ impl Recorder {
         }
         true
     }
+}
+
+#[cfg(target_os = "linux")]
+fn apple_keyboard_present() -> bool {
+    pulinto_input::capture::apple_keyboard_present()
+}
+
+/// A Mac is driven by an Apple keyboard.
+#[cfg(not(target_os = "linux"))]
+fn apple_keyboard_present() -> bool {
+    true
 }
 
 #[cfg(test)]

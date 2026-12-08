@@ -26,7 +26,7 @@ PuLinTo читает нажатия клавиш и печатает от име
 
 ## Поддерживаемые версии
 
-Поддерживается последний выпуск (сейчас 1.0.3): исправления выходят в основной ветке и в
+Поддерживается последний выпуск (сейчас 1.1.0): исправления выходят в основной ветке и в
 следующем выпуске.
 
 <!-- english -->
@@ -59,4 +59,4 @@ that leak typed text, escalate privileges or corrupt input in other applications
 
 ### Supported versions
 
-The latest release is supported (currently 1.0.3): fixes land on the main branch and in the next release.
+The latest release is supported (currently 1.1.0): fixes land on the main branch and in the next release.

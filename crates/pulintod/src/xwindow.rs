@@ -20,16 +20,24 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+#[cfg(target_os = "linux")]
 use std::sync::{Arc, Mutex};
+#[cfg(target_os = "linux")]
 use std::time::{Duration, Instant};
 
+#[cfg(target_os = "linux")]
 use x11rb::connection::Connection;
+#[cfg(target_os = "linux")]
 use x11rb::protocol::xinput;
+#[cfg(target_os = "linux")]
 use x11rb::protocol::xproto::{
     Atom, AtomEnum, ConnectionExt, CreateWindowAux, Window, WindowClass,
 };
+#[cfg(target_os = "linux")]
 use x11rb::protocol::Event;
+#[cfg(target_os = "linux")]
 use x11rb::rust_connection::RustConnection;
 
 /// Monotonic notification that the mouse may have moved the caret or focus.
@@ -39,6 +47,7 @@ use x11rb::rust_connection::RustConnection;
 /// the next delimiter can make PuLinTo erase or replace text against a stale
 /// cursor position. XI2 raw events observe clicks globally without grabbing or
 /// modifying them.
+#[cfg(target_os = "linux")]
 pub struct PointerClicks {
     generation: Arc<AtomicU64>,
     /// When the last click happened, taken as it arrives: a selection is live
@@ -46,6 +55,7 @@ pub struct PointerClicks {
     last: Arc<Mutex<Option<Instant>>>,
 }
 
+#[cfg(target_os = "linux")]
 fn stamp(generation: &AtomicU64, last: &Mutex<Option<Instant>>) {
     generation.fetch_add(1, Ordering::SeqCst);
     if let Ok(mut slot) = last.lock() {
@@ -53,6 +63,7 @@ fn stamp(generation: &AtomicU64, last: &Mutex<Option<Instant>>) {
     }
 }
 
+#[cfg(target_os = "linux")]
 impl PointerClicks {
     pub fn start() -> Option<Self> {
         let (conn, screen_index) = x11rb::connect(None).ok()?;
@@ -132,6 +143,7 @@ impl PointerClicks {
 
 /// Start a reader for every pointer device not yet watched. Returns how many
 /// are watched now.
+#[cfg(target_os = "linux")]
 fn attach_pointers(
     generation: &Arc<AtomicU64>,
     last: &Arc<Mutex<Option<Instant>>>,
@@ -189,6 +201,7 @@ fn attach_pointers(
     watched.lock().map(|set| set.len()).unwrap_or(0)
 }
 
+#[cfg(target_os = "linux")]
 pub struct XWindows {
     conn: RustConnection,
     /// Unmapped window of our own. A selection transfer has to be delivered
@@ -211,6 +224,7 @@ pub struct XWindows {
 /// any more than it sees a click: without this, the word being typed, the last
 /// correction and the selection of the old window all survive into the new one,
 /// and the first Alt there rewrites text that is no longer under the caret.
+#[cfg(target_os = "linux")]
 #[derive(Clone, Default)]
 pub struct FocusChanges {
     generation: Arc<AtomicU64>,
@@ -220,6 +234,7 @@ pub struct FocusChanges {
     watching: Arc<AtomicBool>,
 }
 
+#[cfg(target_os = "linux")]
 impl FocusChanges {
     pub fn note(&self) {
         stamp(&self.generation, &self.last);
@@ -296,6 +311,7 @@ impl FocusChanges {
     }
 }
 
+#[cfg(target_os = "linux")]
 impl XWindows {
     /// Connect, or report that we cannot — Wayland, no display, a server that
     /// refuses us. Every caller has to keep working without this.
@@ -482,9 +498,13 @@ const DEFAULT_OFF: &[&str] = &[
     "bitwarden",
     "keepassxc",
     "org.gnome.seahorse.application",
-    // The same applications as Wayland clients report themselves (app id).
+    // The same applications as Wayland clients report themselves (app id);
+    // Bitwarden's is also its macOS bundle id.
     "com.bitwarden.desktop",
     "org.keepassxc.keepassxc",
+    // macOS bundle ids: 1Password (every edition), Keychain Access.
+    "com.agilebits.onepassword*",
+    "com.apple.keychainaccess",
     // GNOME Shell's own input under Wayland — the lock screen, polkit and
     // keyring password prompts, the overview search — as the PuLinTo focus
     // extension reports it. Unlocking the screen must not be "corrected".
@@ -526,6 +546,9 @@ const DEFAULT_MANUAL: &[&str] = &[
     "wezterm",
     "xfce4-terminal",
     "xterm",
+    // macOS terminals, by bundle id.
+    "com.apple.terminal",
+    "com.googlecode.iterm2",
     // Editors and IDEs.
     "android-studio",
     "code",
@@ -534,6 +557,9 @@ const DEFAULT_MANUAL: &[&str] = &[
     "emacs",
     "jetbrains-*",
     "sublime_text",
+    // macOS editors and IDEs, by bundle id.
+    "com.jetbrains.*",
+    "com.microsoft.vscode",
 ];
 
 const DISABLED_FILE: &str = "excluded-apps.txt";
@@ -917,14 +943,7 @@ fn write_rules(path: &Path, header: &str, rules: &HashSet<String>) -> std::io::R
 }
 
 fn app_policy_data_dir() -> PathBuf {
-    let base = std::env::var("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
-            PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
-                .join(".local")
-                .join("share")
-        });
-    base.join("pulinto")
+    crate::paths::data_dir()
 }
 
 pub fn excluded_apps_path() -> PathBuf {
@@ -965,6 +984,22 @@ mod tests {
         assert_eq!(policy.mode("org.gnome.Console"), AppMode::Manual);
         assert_eq!(policy.mode("org.gnome.TextEditor"), AppMode::Auto);
         assert_eq!(policy.mode("gnome-shell"), AppMode::Off);
+    }
+
+    /// On macOS the key is the bundle id, lowercased like WM_CLASS; the same
+    /// safe defaults cover the Mac password stores, terminals and IDEs.
+    #[test]
+    fn macos_bundle_ids_get_the_same_defaults() {
+        let policy = AppPolicy::default();
+        assert_eq!(policy.mode("com.agilebits.onepassword7"), AppMode::Off);
+        assert_eq!(policy.mode("com.agilebits.onepassword-osx"), AppMode::Off);
+        assert_eq!(policy.mode("com.apple.keychainaccess"), AppMode::Off);
+        assert_eq!(policy.mode("com.bitwarden.desktop"), AppMode::Off);
+        assert_eq!(policy.mode("com.apple.Terminal"), AppMode::Manual);
+        assert_eq!(policy.mode("com.googlecode.iterm2"), AppMode::Manual);
+        assert_eq!(policy.mode("com.microsoft.VSCode"), AppMode::Manual);
+        assert_eq!(policy.mode("com.jetbrains.intellij"), AppMode::Manual);
+        assert_eq!(policy.mode("com.apple.TextEdit"), AppMode::Auto);
     }
 
     #[test]

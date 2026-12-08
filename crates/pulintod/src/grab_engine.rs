@@ -40,6 +40,7 @@ use pulinto_layout::LayoutController;
 use crate::hotkeys::{Action, Modifier, TapRelease, TapTracker};
 use crate::replace::{self, Learning};
 use crate::scanword::{self, ScanWord};
+use crate::word_decision::{self, Context, ShortWordBehind, WordInput, WordOutcome};
 use crate::SwitcherState;
 
 pub struct GrabContext {
@@ -109,68 +110,6 @@ pub fn watchdog(ctx: Arc<GrabContext>) {
             }
         }
     });
-}
-
-/// Languages of the last words, and the short words just behind the caret that
-/// may yet turn out to belong to the next word's language.
-///
-/// Typed without touching the layout, the first word of an English phrase
-/// after Russian text is often two letters: `ща` for `of`. On its own it cannot
-/// be told from a typo, and the context still says Russian, so it is kept. The
-/// next word settles it (`еру` → `the`) — and then the short one is rewritten
-/// with it. That is the tail. It is only valid while nothing but single spaces
-/// separates it from the caret, so every place that drops the language context
-/// — a click, an arrow, Enter, an application shortcut — drops it too, through
-/// the same `clear`.
-#[derive(Default)]
-struct Context {
-    langs: Vec<&'static str>,
-    short_tail: Vec<ShortWordBehind>,
-    /// The layout chord was the last thing typed. The words before it are
-    /// still the context — the switch may have been habit — but it may also
-    /// have been deliberate, and then a single letter typed next (`c`, `b`, a
-    /// list item or a variable) must not be converted on the strength of
-    /// the language before the switch. The first finished word settles it.
-    after_chord: bool,
-}
-
-/// A word behind the caret that the next word may still rewrite: a kept short
-/// word, or a longer one whose two readings are both words and which only
-/// frequency chose between (`doubtful`). Kept as keys and as the profile it
-/// is shown in.
-struct ShortWordBehind {
-    strokes: Vec<(u16, bool)>,
-    shown: usize,
-    doubtful: bool,
-}
-
-impl Context {
-    fn clear(&mut self) {
-        self.langs.clear();
-        self.short_tail.clear();
-        self.after_chord = false;
-    }
-
-    /// The layout chord was typed: the word is over, the short-word tail is
-    /// no longer one space from the caret in the same language, the words
-    /// before stay as context.
-    fn note_layout_chord(&mut self) {
-        self.short_tail.clear();
-        self.after_chord = true;
-    }
-}
-
-impl std::ops::Deref for Context {
-    type Target = Vec<&'static str>;
-    fn deref(&self) -> &Self::Target {
-        &self.langs
-    }
-}
-
-impl std::ops::DerefMut for Context {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.langs
-    }
 }
 
 /// The part of `tail` to rewrite along with a word converted into `to`: the
@@ -989,226 +928,92 @@ fn handle_delimiter(
     shift_down: bool,
 ) {
     let started = Instant::now();
-    let auto_on = ctx.state.auto_enabled.load(Ordering::SeqCst);
     // Only the cascade's own verdict below may keep or use the short words
     // behind the caret; every other way out of here leaves them behind.
     let mut tail = std::mem::take(&mut context_langs.short_tail);
-
-    let app_mode = crate::focused_app_decision(&ctx.state, ctx.windows.as_ref())
-        .map(|(_, decision)| decision.mode)
-        .unwrap_or(crate::xwindow::AppMode::Auto);
-
-    // Manual-only applications still remember the just-finished word so Alt
-    // after a space works exactly as it does in automatic mode. Fully-off
-    // applications keep no editable snapshot and receive the key unchanged.
-    if app_mode != crate::xwindow::AppMode::Auto {
-        if app_mode == crate::xwindow::AppMode::Manual && !word.is_empty() {
-            let current =
-                scanword::current_profile(ctx.layout.as_ref().as_ref(), &ctx.profiles, word);
-            let shown = word.shown_profile().unwrap_or(current);
-            let original = word.original_profile().unwrap_or(current);
-            remember_finished_word(ctx, word, original, shown, &delimiter, shift_down);
-        } else {
-            ctx.learning.invalidate_last();
-        }
-        let _ = ctx.injector.forward(&[delimiter, syn()]);
-        word.clear();
-        context_langs.clear();
-        return;
-    }
-
-    if word.is_empty() {
-        let _ = ctx.injector.forward(&[delimiter, syn()]);
-        word.clear();
-        return;
-    }
-
-    let current = scanword::current_profile(ctx.layout.as_ref().as_ref(), &ctx.profiles, word);
-    let shown = word.shown_profile().unwrap_or(current);
-    let original = word.original_profile().unwrap_or(current);
-    let text = word.text(ctx.profiles[current].layout());
     let focused_class = ctx
         .windows
         .as_ref()
         .and_then(crate::xwindow::XWindows::focused_class);
 
-    // A manual Alt has already changed the word before the delimiter, or automation is off.
-    // Either way the word must still be remembered: the next Alt after the
-    // space has to cycle exactly it, not some old word corrected earlier.
-    if word.already_converted() || !auto_on {
-        remember_finished_word(ctx, word, original, shown, &delimiter, shift_down);
-        let _ = ctx.injector.forward(&[delimiter, syn()]);
-        word.clear();
-        return;
-    }
+    let outcome = word_decision::decide_word(
+        WordInput {
+            word,
+            delimiter: delimiter.code(),
+            shift: shift_down,
+            app: focused_class.as_deref(),
+            layout: ctx.layout.as_ref().as_ref(),
+            profiles: &ctx.profiles,
+            learning: &ctx.learning,
+            context: context_langs,
+        },
+        &ctx.state,
+    );
 
-    // The never/always lists apply here too. Grab mode used to consult
-    // neither — an oversight this task closes alongside making the lists
-    // persistent, since a word the user explicitly excluded should not be
-    // auto-corrected just because the daemon happens to be in grab mode.
-    let exceptions = ctx.state.exceptions.blocking_lock();
-    if exceptions.is_word_excluded_in(&text, focused_class.as_deref()) {
-        drop(exceptions);
-        remember_finished_word(ctx, word, current, current, &delimiter, shift_down);
-        let _ = ctx.injector.forward(&[delimiter, syn()]);
-        word.clear();
-        return;
-    }
-
-    // A word the user has already taken back once. Grab mode used to ignore
-    // this and re-apply the correction the user had just rejected, which is
-    // the "it keeps fighting me" complaint in its purest form.
-    if ctx.learning.is_reverted(&text) {
-        drop(exceptions);
-        remember_finished_word(ctx, word, current, current, &delimiter, shift_down);
-        let _ = ctx.injector.forward(&[delimiter, syn()]);
-        word.clear();
-        return;
-    }
-
-    // Exact personal replacements are separate from language recognition. A
-    // source may include the punctuation key that ended the scanner token
-    // (`ещ\\`), in which case that key is part of the typo and is consumed.
-    let delimited_typo = match delim_of(
-        &delimiter,
-        shift_down,
-        Some(ctx.profiles[current].layout()),
-        Some(ctx.profiles[current].layout()),
-    ) {
-        Delim::Char(ch) => ctx
-            .state
-            .autocorrect
-            .blocking_lock()
-            .fix_delimited_typo_in(&text, ch, focused_class.as_deref())
-            .map(|fixed| (ch, fixed)),
-        _ => None,
-    };
-    if let Some((delimiter_ch, fixed)) = delimited_typo {
-        drop(exceptions);
-        pulinto_core::diag!(
-            "User auto-replacement: {} → {} characters",
-            text.chars().count() + usize::from(!delimiter_ch.is_whitespace()),
-            fixed.chars().count()
-        );
-        crate::debug::text_checked(&[&text, &fixed], || format!("auto-replacement: «{text}» → «{fixed}»"));
-
-        if let Err(error) = replace::retype_text(
-            &ctx.injector,
-            ctx.profiles[current].layout(),
-            word.len(),
-            &fixed,
-            replace::Cursor::AtWord,
-            held_modifiers,
-        ) {
-            eprintln!("Safe auto-replacement is impossible ({error}), the text is untouched");
+    let (current, text, mut decision, lone_after_chord) = match outcome {
+        WordOutcome::AppOff => {
+            ctx.learning.invalidate_last();
+            let _ = ctx.injector.forward(&[delimiter, syn()]);
+            word.clear();
+            context_langs.clear();
+            return;
+        }
+        WordOutcome::ManualApp { original, shown } => {
+            remember_finished_word(ctx, word, original, shown, &delimiter, shift_down);
+            let _ = ctx.injector.forward(&[delimiter, syn()]);
+            word.clear();
+            context_langs.clear();
+            return;
+        }
+        WordOutcome::Empty => {
             let _ = ctx.injector.forward(&[delimiter, syn()]);
             word.clear();
             return;
         }
-        swallowed_releases.push(delimiter.code());
-        ctx.learning.invalidate_last();
-        ctx.state.conversion_count.fetch_add(1, Ordering::SeqCst);
-        remember(context_langs, ctx.profiles[current].layout().id);
-        word.clear();
-        return;
-    }
-
-    // Ordinary exact rules end at (rather than contain) the separator. They
-    // are checked before the language cascade and without its three-key floor,
-    // so a short abbreviation can expand into a full phrase.
-    let exact_replacement = ctx
-        .state
-        .autocorrect
-        .blocking_lock()
-        .fix_user_word_in(&text, focused_class.as_deref());
-    if let Some(fixed) = exact_replacement {
-        drop(exceptions);
-        pulinto_core::diag!(
-            "User auto-replacement: {} → {} characters",
-            text.chars().count(),
-            fixed.chars().count()
-        );
-        crate::debug::text_checked(&[&text, &fixed], || format!("auto-replacement: «{text}» → «{fixed}»"));
-
-        if let Err(error) = replace::retype_text(
-            &ctx.injector,
-            ctx.profiles[current].layout(),
-            word.len(),
-            &fixed,
-            replace::Cursor::AtWord,
-            held_modifiers,
-        ) {
-            eprintln!("Safe auto-replacement is impossible ({error}), the text is untouched");
+        WordOutcome::Keep { original, shown } => {
+            remember_finished_word(ctx, word, original, shown, &delimiter, shift_down);
             let _ = ctx.injector.forward(&[delimiter, syn()]);
             word.clear();
             return;
         }
-        let _ = ctx.injector.forward(&[delimiter, syn()]);
-        ctx.learning.invalidate_last();
-        ctx.state.conversion_count.fetch_add(1, Ordering::SeqCst);
-        remember(context_langs, ctx.profiles[current].layout().id);
-        word.clear();
-        return;
-    }
+        WordOutcome::AutoReplace {
+            current,
+            text,
+            fixed,
+            typo_delimiter,
+        } => {
+            pulinto_core::diag!(
+                "User auto-replacement: {} → {} characters",
+                text.chars().count() + usize::from(typo_delimiter.is_some_and(|ch| !ch.is_whitespace())),
+                fixed.chars().count()
+            );
+            crate::debug::text_checked(&[&text, &fixed], || format!("auto-replacement: «{text}» → «{fixed}»"));
 
-    let refs = profile::refs(&ctx.profiles);
-
-    // The doubtful keys get their final say here, where the token is finished.
-    // A token that turns out to be two words with a stop between them is left
-    // alone: converting it as one produced `надоюпредставили` from `надо.` plus
-    // `представили`. Splitting it properly is the next step; until then a missed
-    // correction costs a hotkey and eaten text costs trust.
-    if let scanword::WordPlan::Split(position) =
-        scanword::plan_word(word, &refs, current, context_langs)
-    {
-        // A split only if the left word really was typed on this layout. If
-        // it converts to a language where the key is a letter, the typist
-        // was on that language all along — and a Russian typist puts the
-        // full stop on another key, so this one was `ю`. The token is then
-        // one word for the cascade.
-        let strokes = word.replay_keys();
-        let left_text = ScanWord::render_keys(&strokes[..position], ctx.profiles[current].layout());
-        let left = cascade::decide(&left_text, &refs, current, context_langs);
-        // A right part that is a word of this layout's own language was meant
-        // as typed (`afqk.txt`, `cfqn.ru`: a file name, a domain) — the stop
-        // is a stop, and the left word is judged on its own.
-        let right_text =
-            ScanWord::render_keys(&strokes[position + 1..], ctx.profiles[current].layout());
-        // So is a domain or a file extension after a full stop (`cfqn.ru`,
-        // `main.py`, `.mp3`), which the cascade cannot judge on its own. A
-        // list, not a length: `yfuhtdf.ncz` is `нагреваются`, one word with
-        // the `ю` key inside, and `ncz` is no extension.
-        let (mark_code, mark_shift) = strokes[position];
-        let stop_here = pulinto_input::injector::position_of_keycode(mark_code).and_then(|p| {
-            let level = if mark_shift {
-                pulinto_core::layout::Level::Shifted
+            if let Err(error) = replace::retype_text(
+                &ctx.injector,
+                ctx.profiles[current].layout(),
+                word.len(),
+                &fixed,
+                replace::Cursor::AtWord,
+                held_modifiers,
+            ) {
+                eprintln!("Safe auto-replacement is impossible ({error}), the text is untouched");
+                let _ = ctx.injector.forward(&[delimiter, syn()]);
+                word.clear();
+                return;
+            }
+            if typo_delimiter.is_some() {
+                swallowed_releases.push(delimiter.code());
             } else {
-                pulinto_core::layout::Level::Unshifted
-            };
-            ctx.profiles[current].layout().char_at(p, level)
-        }) == Some('.');
-        let right_is_a_word_here = !right_text.is_empty() && {
-            let right = cascade::decide(&right_text, &refs, current, context_langs);
-            !right.convert
-                && (right.stage == cascade::Stage::Dictionary
-                    || (stop_here && pulinto_core::stop_rules::is_dot_suffix(&right_text)))
-        };
-        let key_is_letter_there = left.convert
-            && !right_is_a_word_here
-            && pulinto_core::layout::Layout::by_id(left.layout_id)
-                .and_then(|layout| {
-                    let (code, shift) = strokes[position];
-                    let position = pulinto_input::injector::position_of_keycode(code)?;
-                    let level = if shift {
-                        pulinto_core::layout::Level::Shifted
-                    } else {
-                        pulinto_core::layout::Level::Unshifted
-                    };
-                    layout.char_at(position, level)
-                })
-                .is_some_and(char::is_alphabetic);
-        if !key_is_letter_there {
-            drop(exceptions);
+                let _ = ctx.injector.forward(&[delimiter, syn()]);
+            }
+            ctx.learning.invalidate_last();
+            ctx.state.conversion_count.fetch_add(1, Ordering::SeqCst);
+            remember(context_langs, ctx.profiles[current].layout().id);
+            word.clear();
+            return;
+        }
+        WordOutcome::Split { current, position } => {
             split_token(
                 ctx,
                 word,
@@ -1225,20 +1030,12 @@ fn handle_delimiter(
             word.clear();
             return;
         }
-        pulinto_core::diag!(
-            "The mark at position {position} is a letter: the left part is Russian, and the full stop is on another key there"
-        );
-    }
-
-    // `шз-адрес`: a Latin abbreviation left on the Russian layout in front of a
-    // hyphen and a Russian word. Only the abbreviation moves; judged as one
-    // token the whole would be turned to `ip-flhtc`.
-    if let Some((position, target)) =
-        cascade::latin_prefix_compound(&text, &refs, current, context_langs)
-    {
-        let strokes = word.replay_keys();
-        if strokes.len() == text.chars().count() && strokes[position].0 == Key::KEY_MINUS.code() {
-            drop(exceptions);
+        WordOutcome::Compound {
+            current,
+            text,
+            position,
+            target,
+        } => {
             pulinto_core::diag!(
                 "Compound «abbreviation-hyphen-word» ({} characters): left part → {target}",
                 text.chars().count()
@@ -1259,39 +1056,13 @@ fn handle_delimiter(
             word.clear();
             return;
         }
-    }
-
-    // Right after the layout chord a lone letter is not judged by the words
-    // before the switch: it is kept, and goes into the short-word tail below,
-    // where the next word may still carry it along (`b еру` → `и ты`). Any
-    // other word settles whether the switch was meant.
-    let after_chord = std::mem::take(&mut context_langs.after_chord);
-    let mut decision = if after_chord && word.len() == 1 {
-        cascade::Decision {
-            convert: false,
-            layout_id: ctx.profiles[current].layout().id,
-            text: text.clone(),
-            stage: cascade::Stage::Undecided,
-            doubtful: false,
-        }
-    } else {
-        cascade::decide(&text, &refs, current, context_langs)
+        WordOutcome::Cascade {
+            current,
+            text,
+            decision,
+            lone_after_chord,
+        } => (current, text, decision, lone_after_chord),
     };
-
-    // Same override as observe mode (`engine.rs`): "always convert" wins over
-    // a cascade "keep", but never over a stop rule. Unlike observe
-    // mode we don't need `decision.text`: the replay mechanism retypes the
-    // original scan codes under the new keyboard group, so flipping
-    // `convert`/`layout_id` is enough to drive the switch below.
-    if !decision.convert
-        && !matches!(decision.stage, cascade::Stage::StopRule(_))
-        && exceptions.is_always_word_in(&text, focused_class.as_deref())
-    {
-        let target_index = (current + 1) % ctx.profiles.len();
-        decision.layout_id = ctx.profiles[target_index].layout().id;
-        decision.convert = true;
-    }
-    drop(exceptions);
 
     // Every verdict goes into the registry: "should have corrected and did not" is a
     // complaint as good as any. The snapshot is taken before execution, and whether
@@ -1525,7 +1296,7 @@ fn handle_delimiter(
         // language: remembered as `us`, it would rob the next word of its
         // Russian context (`в т. гл.` typed on `us` — `в` kept, `т.` lost).
         // The word after it decides for both, through the tail.
-        if !(after_chord && word.len() == 1) {
+        if !lone_after_chord {
             remember(context_langs, decision.layout_id);
         }
         // A word kept in its own language settles the doubtful words before
@@ -1627,24 +1398,9 @@ fn delim_of(
     target: Option<&'static pulinto_core::layout::Layout>,
 ) -> Delim {
     let code = delimiter.code();
-    match pulinto_input::injector::position_of_keycode(code) {
-        Some(position) => {
-            let level = if shift_down {
-                pulinto_core::layout::Level::Shifted
-            } else {
-                pulinto_core::layout::Level::Unshifted
-            };
-            let drawn = |layout: Option<&'static pulinto_core::layout::Layout>| {
-                layout.and_then(|layout| layout.char_at(position, level))
-            };
-            drawn(target)
-                .filter(|ch| !ch.is_alphabetic())
-                .or_else(|| drawn(source).filter(|ch| !ch.is_alphabetic()))
-                .map(Delim::Char)
-                .unwrap_or(Delim::Key(code))
-        }
-        None => Delim::Key(code),
-    }
+    word_decision::delimiter_char(code, shift_down, source, target)
+        .map(Delim::Char)
+        .unwrap_or(Delim::Key(code))
 }
 
 /// Key and Shift that type `ch` under `layout`, if the layout has it.

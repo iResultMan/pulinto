@@ -46,10 +46,7 @@ pub struct KeyEvent {
 /// removes the hazard instead of timing around it.
 pub const VIRTUAL_DEVICE_NAME: &str = "PuLinTo Virtual Keyboard";
 
-/// USB/Bluetooth vendor id of Apple. A real Apple keyboard may carry any name —
-/// this machine's reports itself as "System Administrator's Keyboard" — but its
-/// vendor id is always this one.
-pub const APPLE_VENDOR_ID: u16 = 0x05ac;
+pub use crate::keymap::APPLE_VENDOR_ID;
 
 /// Is an Apple keyboard among the connected ones?
 pub fn apple_keyboard_present() -> bool {

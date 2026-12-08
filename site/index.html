@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PuLinTo — слово в не той раскладке исправится само</title>
-<meta name="description" content="PuLinTo для Linux исправляет слово, набранное не в той раскладке: ghbdtn становится «привет». X11 и GNOME на Wayland, 99,38% точности и 0,06% ложных срабатываний на корпусе из 21 300 слов.">
+<meta name="description" content="PuLinTo для Linux и Mac исправляет слово, набранное не в той раскладке: ghbdtn становится «привет». X11 и GNOME на Wayland, 99,38% точности и 0,06% ложных срабатываний на корпусе из 21 300 слов.">
 <meta name="theme-color" content="#f5f7f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111512" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="PuLinTo — слово в не той раскладке исправится само">
-<meta property="og:description" content="Автоматический переключатель раскладки для Linux: X11 и GNOME на Wayland.">
+<meta property="og:description" content="Автоматический переключатель раскладки для Linux (X11 и GNOME на Wayland) и Mac.">
 <meta property="og:url" content="{{SITE}}/">
 <meta property="og:image" content="{{SITE}}/img/og.png">
 <meta property="og:image:width" content="1200">
@@ -17,7 +17,7 @@
 <meta property="og:locale" content="ru_RU">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PuLinTo","applicationCategory":"UtilitiesApplication","operatingSystem":"Linux","description":"Автоматический переключатель раскладки для Linux: слово, набранное не в той раскладке, стирается и печатается заново.","url":"{{SITE}}/","downloadUrl":"{{REPO}}","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"RUB"},"inLanguage":"ru"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PuLinTo","applicationCategory":"UtilitiesApplication","operatingSystem":"Linux, macOS","description":"Автоматический переключатель раскладки для Linux и Mac: слово, набранное не в той раскладке, стирается и печатается заново.","url":"{{SITE}}/","downloadUrl":"{{REPO}}","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"RUB"},"inLanguage":"ru"}
 </script>
 <link rel="canonical" href="{{SITE}}/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -228,7 +228,7 @@
 <section class="sec" id="install" aria-labelledby="h-install">
   <div class="wrap">
     <h2 id="h-install">Установка</h2>
-    <p class="sub" style="max-width:38rem">Одна команда или установочный файл. Нужен Linux с X11 или GNOME на Wayland.</p>
+    <p class="sub" style="max-width:38rem">Одна команда или установочный файл. Нужен Linux с X11 или GNOME на Wayland, либо Mac с macOS 10.15 или новее.</p>
 
     <div class="onecmd">
       <h3>Одной командой</h3>
@@ -248,8 +248,16 @@
       <p class="small faint">Пакет .rpm проверен на AlmaLinux и Fedora в виртуальных машинах, на самом Red Hat не проверялся: <a href="docs/testing/">помогите проверить</a>.</p>
     </div>
 
+    <div class="onecmd" id="mac">
+      <h3>Для Mac</h3>
+      <ul class="downloads">
+        <li><a class="btn" href="{{REPO}}/releases/latest/download/pulinto-macos.dmg">Скачать .dmg</a><span>macOS 10.15 и новее; проверено на Intel</span></li>
+      </ul>
+      <p class="small faint">Перетащите PuLinTo в «Программы». Программа не нотаризована Apple, поэтому первый запуск нужно разрешить вручную: <a href="docs/macos/">как открыть, шаг за шагом</a>. Затем включите «Универсальный доступ».</p>
+    </div>
+
     <div class="onecmd">
-      <h3>После установки</h3>
+      <h3>После установки на Linux</h3>
       <ul class="plain">
         <li>Больше ничего делать не нужно: исправления работают сразу.</li>
         <li>В настройках GNOME должно быть сочетание переключения раскладки, например Alt+Shift: именно им программа переключает раскладку.</li>
@@ -318,12 +326,13 @@ cd pulinto
 <section class="sec" id="status" aria-labelledby="h-status">
   <div class="wrap split">
     <div>
-      <h2 id="h-status">Статус: версия 1.0.3</h2>
+      <h2 id="h-status">Статус: версия 1.1.0</h2>
     </div>
     <div class="body">
       <p>Проект в активной разработке, живые тесты идут. Чего пока нет:</p>
       <ul class="plain">
         <li>проверки на настоящих компьютерах с Fedora, AlmaLinux и Linux Mint (пока только виртуальные машины), а на Red Hat, openSUSE и Arch проверки не было;</li>
+        <li>проверки версии для Mac на Apple Silicon: она проверена только на Mac с процессором Intel;</li>
         <li>проверки полным рабочим днём в режиме захвата, пока были стенд и короткие живые тесты;</li>
         <li>полного исправления коротких английских слов в русской раскладке: около двадцати из них (<code>on</code>, <code>at</code>, <code>it</code>, <code>to</code>…) исправляются сами, а <code>in</code>, <code>by</code>, <code>he</code> совпадают с русскими сокращениями («шт.» — штуки) и решаются только по соседним словам. Это главный открытый долг по качеству.</li>
       </ul>

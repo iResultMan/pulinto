@@ -106,7 +106,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        let timing = pulinto_input::injector::Timing::default();
+        let timing = pulinto_input::keymap::Timing::default();
         Self {
             mode: Mode::default(),
             auto_enabled: true,
@@ -144,12 +144,7 @@ impl Config {
     }
 
     pub fn path() -> PathBuf {
-        let base = std::env::var("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| {
-                PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into())).join(".config")
-            });
-        base.join("pulinto").join("config.conf")
+        crate::paths::config_dir().join("config.conf")
     }
 
     /// Read the config, falling back to defaults for anything missing or
@@ -280,8 +275,8 @@ impl Config {
         fs::write(&path, self.to_text())
     }
 
-    pub fn timing(&self) -> pulinto_input::injector::Timing {
-        pulinto_input::injector::Timing {
+    pub fn timing(&self) -> pulinto_input::keymap::Timing {
+        pulinto_input::keymap::Timing {
             key_hold_ms: self.key_hold_ms,
             post_backspace_ms: self.post_backspace_ms,
             switch_delay_ms: self.switch_delay_ms,
@@ -337,6 +332,13 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         // SAFETY: single-threaded test setup.
         unsafe { std::env::set_var("XDG_CONFIG_HOME", &dir) };
+        // macOS keeps the config under HOME and ignores XDG: without this the
+        // test would overwrite the user's own config.conf.
+        #[cfg(target_os = "macos")]
+        // SAFETY: as above.
+        unsafe {
+            std::env::set_var("HOME", &dir)
+        };
 
         let written = Config {
             mode: Mode::Grab,

@@ -1,0 +1,29 @@
+Как открыть PuLinTo
+
+PuLinTo для Mac подписана своей (ad-hoc) подписью и не проходила нотаризацию Apple: у автора нет членства в Apple Developer Program. Поэтому при первом запуске macOS скажет, что не может проверить программу. Это ожидаемо, и из этого окна выход есть.
+
+1. Перетащите PuLinTo в папку «Программы» и извлеките диск PuLinTo (кнопка ⏏ в боковой панели Finder): иначе при выдаче разрешения легко выбрать копию на диске вместо программы из «Программ», и разрешение не подействует.
+2. macOS 10.15–14: откройте «Программы», щёлкните PuLinTo правой кнопкой мыши (или с нажатым Control) и выберите «Открыть». Первый раз macOS может показать окно, что не может проверить программу на вредоносное ПО (по-английски: "PuLinTo" can't be opened because Apple cannot check it for malicious software), и в нём не будет кнопки «Открыть», только «Показать в Finder» и «OK». Это не поломка: нажмите «OK» и ещё раз щёлкните правой кнопкой → «Открыть». Теперь в окне появится кнопка «Открыть», нажмите её.
+3. macOS 15 и новее: один раз попробуйте открыть PuLinTo и закройте предупреждение. Затем откройте «Системные настройки» → «Конфиденциальность и безопасность», прокрутите вниз до сообщения о PuLinTo, нажмите «Всё равно открыть» и подтвердите паролем или Touch ID.
+4. То же самое одной командой в Терминале (вместо шагов 2 и 3): xattr -dr com.apple.quarantine /Applications/PuLinTo.app
+5. PuLinTo попросит разрешение «Универсальный доступ» и сама добавит себя в этот список в «Системных настройках» → «Конфиденциальность и безопасность» (в macOS 12 и старше — «Системные настройки» → «Защита и безопасность»): включите ползунок PuLinTo. Без этого программа не видит клавиши и не может печатать. «Мониторинг ввода» обычно не нужен: включите PuLinTo и там, только если окно программы об этом попросит.
+6. После каждого обновления включите разрешение заново: сборка не подписана сертификатом Apple Developer ID, и macOS считает обновлённую программу новой. PuLinTo сама удаляет свою старую запись и добавляет себя в список заново, остаётся включить ползунок. Если значок всё равно с «!», а PuLinTo в списке «Универсального доступа» включена, выделите её, нажмите «−», затем «+», выберите PuLinTo в «Программах» и включите.
+7. PuLinTo живёт в строке меню (значок клавиатуры справа вверху), окна и значка в Dock у неё нет. Пауза, правила, автозапуск и выход — в меню значка.
+8. Удаление: пункт «Удалить PuLinTo…» в меню значка. Вручную: выберите «Выйти» в меню значка, перетащите PuLinTo из «Программ» в Корзину и удалите файл ~/Library/LaunchAgents/ru.pulinto.agent.plist. Ваши правила в ~/Library/Application Support/PuLinTo остаются.
+
+В сборку включён код и для Apple Silicon (M1 и новее), и для Intel, но проверена она пока только на Mac с процессором Intel.
+
+How to open PuLinTo
+
+PuLinTo for Mac is signed with its own (ad-hoc) signature and has not been notarised by Apple: the author has no Apple Developer Program membership. So on the first launch macOS says it cannot verify the app. That is expected, and there is a way past that window.
+
+1. Drag PuLinTo to the Applications folder and eject the PuLinTo disk (the ⏏ button in the Finder sidebar): otherwise, when granting a permission, it is easy to pick the copy on the disk instead of the app in Applications, and the permission does not take effect.
+2. macOS 10.15–14: open Applications, right-click PuLinTo (or Control-click it) and choose Open. The first time, macOS may show a window saying "PuLinTo" can't be opened because Apple cannot check it for malicious software, with no Open button, only Show in Finder and OK. That is not a failure: click OK and right-click PuLinTo → Open once more. This time the window has an Open button; click it.
+3. macOS 15 and later: try to open PuLinTo once and close the warning. Then open System Settings → Privacy & Security, scroll down to the message about PuLinTo, click Open Anyway and confirm with your password or Touch ID.
+4. The same with one command in Terminal (instead of steps 2 and 3): xattr -dr com.apple.quarantine /Applications/PuLinTo.app
+5. PuLinTo asks for the Accessibility permission and adds itself to that list in System Settings → Privacy & Security (on macOS 12 and older: System Preferences → Security & Privacy): turn PuLinTo's switch on. Without that the app cannot see the keys or type. Input Monitoring is usually not needed: turn PuLinTo on there only if the app's window asks for it.
+6. Turn the permission on again after every update: the build is not signed with an Apple Developer ID certificate, and macOS treats an updated app as a new one. PuLinTo removes its old entry and adds itself to the list again by itself; only the switch is left to turn on. If the icon still shows "!" while PuLinTo is on in the Accessibility list, select it, click "−", then "+", pick PuLinTo in Applications and turn it on.
+7. PuLinTo lives in the menu bar (a keyboard icon at the top right); it has no window and no Dock icon. Pause, rules, start at login and quit are in the icon's menu.
+8. Uninstall: the "Uninstall PuLinTo…" item in the icon's menu. By hand: choose Quit in the icon's menu, drag PuLinTo from Applications to the Trash and delete the file ~/Library/LaunchAgents/ru.pulinto.agent.plist. Your rules in ~/Library/Application Support/PuLinTo stay.
+
+The build contains code for both Apple Silicon (M1 and later) and Intel, but so far it has only been tested on an Intel Mac.

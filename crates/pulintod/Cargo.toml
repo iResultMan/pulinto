@@ -14,8 +14,16 @@ pulinto-data = { workspace = true }
 pulinto-input = { workspace = true }
 pulinto-layout = { workspace = true }
 tokio = { version = "1.38", features = ["full"] }
+libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
 zbus = "4.2"
 ksni = "0.2"
 x11rb = { version = "0.13", features = ["record", "xtest", "xinput"] }
 evdev = "0.12"
-libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+pulinto-macos = { path = "../pulinto-macos" }
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"

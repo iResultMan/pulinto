@@ -8,7 +8,7 @@
 
 use pulinto_core::layout::{Layout, Level};
 use pulinto_data::profile::{self, Profile};
-use pulinto_input::injector::position_of_keycode;
+use pulinto_input::keymap::position_of_keycode;
 use pulinto_layout::LayoutController;
 
 /// One keystroke as the kernel reported it.
@@ -311,7 +311,7 @@ pub fn ends_an_initial<'a>(
     } else {
         Level::Unshifted
     };
-    let Some(position) = pulinto_input::injector::position_of_keycode(code) else {
+    let Some(position) = pulinto_input::keymap::position_of_keycode(code) else {
         return false;
     };
     if here.char_at(position, level) == Some('.') {
@@ -353,7 +353,7 @@ pub fn is_at_sign_key<'a>(
     } else {
         Level::Unshifted
     };
-    let Some(position) = pulinto_input::injector::position_of_keycode(code) else {
+    let Some(position) = pulinto_input::keymap::position_of_keycode(code) else {
         return false;
     };
     std::iter::once(here)
@@ -753,7 +753,7 @@ mod tests {
         let mut word = ScanWord::default();
         for ch in text.chars() {
             let (position, level) = layout.position_of(ch).expect("a key for every character");
-            let code = pulinto_input::evdev::POSITION_TO_EVDEV_KEYCODE[position];
+            let code = pulinto_input::keymap::POSITION_TO_EVDEV_KEYCODE[position];
             let shift = level == Level::Shifted;
             if is_at_sign_key(&word, layout, [other], code, shift)
                 || matches!(classify(layout, [other], code, shift), KeyRole::Ambiguous(_))

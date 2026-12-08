@@ -45,14 +45,9 @@ impl AutoCorrectEngine {
 
     /// Production engine backed by the user's exact-replacement dictionary.
     pub fn with_user_dictionary() -> Self {
-        let base = std::env::var("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| {
-                PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
-                    .join(".local")
-                    .join("share")
-            });
-        Self::with_dictionary_file(base.join("pulinto").join(USER_REPLACEMENTS_FILE))
+        Self::with_dictionary_file(
+            crate::exceptions::default_data_dir().join(USER_REPLACEMENTS_FILE),
+        )
     }
 
     /// Same engine with an explicit file, primarily so persistence is testable

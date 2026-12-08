@@ -8,7 +8,7 @@
 
 The cursor stays where it is, the layout is already the right one, and you keep typing.
 
-[Install](#install-with-one-command) · [Hotkeys](#hotkeys) · [Tell the author](#feedback-and-wishes) · [Website](https://iresultman.github.io/pulinto/) · **English** · [Русский](README.md)
+[Install](#install-with-one-command) · [Mac](#install-on-a-mac) · [Hotkeys](#hotkeys) · [Tell the author](#feedback-and-wishes) · [Website](https://iresultman.github.io/pulinto/) · **English** · [Русский](README.md)
 
 </div>
 
@@ -28,7 +28,7 @@ For the first half hour you notice how it works. By the evening you have forgott
 
 On 21,300 words (20,000 words of real news text and 1,300 traps: URLs, identifiers, version strings) PuLinTo reaches **99.38% accuracy with 0.06% of words ruined**. [How this was measured and what it does not prove.](docs/MEASUREMENTS.md)
 
-Works on **X11** and on **GNOME with Wayland**. Typing languages: Russian and English. The interface (settings window, tray menu) speaks Russian and English and follows your system language by default; you can switch it at any time from the tray icon menu or the settings window.
+Works on **Linux** (X11 and GNOME with Wayland) and on the **Mac** ([macOS 10.15 and later](#install-on-a-mac)). Typing languages: Russian and English. The interface (settings window, tray menu) speaks Russian and English and follows your system language by default; you can switch it at any time from the tray icon menu or the settings window.
 
 ## Install with one command
 
@@ -57,6 +57,29 @@ The command downloads a ready build, verifies its checksum and installs it for y
 **Uninstall:** `./uninstall.sh` from the archive, `sudo apt remove pulinto` or `sudo dnf remove pulinto`. Your rules stay.
 
 **If the keyboard stops responding:** press `Backspace`, `Esc` and `Enter` together. The grab is released.
+
+## Install on a Mac
+
+**macOS 10.15 Catalina or later (11 Big Sur or later on Apple Silicon), Intel and Apple Silicon.** PuLinTo lives in the menu bar and fixes words the same way the Linux version does: on a space or a punctuation mark, before they reach the window, and it switches to the right layout at once (Russian, Russian - PC, ABC or U.S.). One key, a single Option tap, fixes the word, undoes the last replacement or translates the selected text. The rules (autocorrections, "never change", "always change", per-app mode) are kept in the same files as on Linux; there is no settings window on the Mac yet.
+
+Download [pulinto-macos.dmg](https://github.com/iResultMan/pulinto/releases/latest/download/pulinto-macos.dmg), open it and follow these steps:
+
+### How to open PuLinTo
+
+PuLinTo for Mac is signed with its own (ad-hoc) signature and has not been notarised by Apple: the author has no Apple Developer Program membership. So on the first launch macOS says it cannot verify the app. That is expected, and there is a way past that window.
+
+1. Drag PuLinTo to the Applications folder and eject the PuLinTo disk (the ⏏ button in the Finder sidebar): otherwise, when granting a permission, it is easy to pick the copy on the disk instead of the app in Applications, and the permission does not take effect.
+2. macOS 10.15–14: open Applications, right-click PuLinTo (or Control-click it) and choose Open. The first time, macOS may show a window saying "PuLinTo" can't be opened because Apple cannot check it for malicious software, with no Open button, only Show in Finder and OK. That is not a failure: click OK and right-click PuLinTo → Open once more. This time the window has an Open button; click it.
+3. macOS 15 and later: try to open PuLinTo once and close the warning. Then open System Settings → Privacy & Security, scroll down to the message about PuLinTo, click Open Anyway and confirm with your password or Touch ID.
+4. The same with one command in Terminal (instead of steps 2 and 3): `xattr -dr com.apple.quarantine /Applications/PuLinTo.app`
+5. PuLinTo asks for the Accessibility permission and adds itself to that list in System Settings → Privacy & Security (on macOS 12 and older: System Preferences → Security & Privacy): turn PuLinTo's switch on. Without that the app cannot see the keys or type. Input Monitoring is usually not needed: turn PuLinTo on there only if the app's window asks for it.
+6. Turn the permission on again after every update: the build is not signed with an Apple Developer ID certificate, and macOS treats an updated app as a new one. PuLinTo removes its old entry and adds itself to the list again by itself; only the switch is left to turn on. If the icon still shows "!" while PuLinTo is on in the Accessibility list, select it, click "−", then "+", pick PuLinTo in Applications and turn it on.
+7. PuLinTo lives in the menu bar (a keyboard icon at the top right); it has no window and no Dock icon. Pause, rules, start at login and quit are in the icon's menu.
+8. Uninstall: the "Uninstall PuLinTo…" item in the icon's menu. By hand: choose Quit in the icon's menu, drag PuLinTo from Applications to the Trash and delete the file ~/Library/LaunchAgents/ru.pulinto.agent.plist. Your rules in `~/Library/Application Support/PuLinTo` stay.
+
+The build contains code for both Apple Silicon (M1 and later) and Intel, but so far it has only been tested on an Intel Mac.
+
+More about the Mac version: [docs/MACOS.md](docs/MACOS.md).
 
 ## Hotkeys
 
@@ -92,11 +115,12 @@ Please report security problems by email, not as a public issue: [SECURITY.md](S
 ## Help wanted
 
 - **Testers on other systems.** Especially Red Hat Enterprise Linux, Rocky, openSUSE, Arch and other Linux builds, and real computers with Fedora, AlmaLinux and Linux Mint: there the program has only been tested in virtual machines so far. What to check and how to send the result: [docs/TESTING.md](docs/TESTING.md).
+- **Mac owners.** Especially Apple Silicon Macs (M1 and later) and macOS 14 and later: the Mac version has not been tried on a real machine there.
 - **Hard words and other languages.** Send me a word the program got wrong and I will improve the dictionaries. Need another language? Write which language you would like to see in the program and agree to be a tester: we will build the dictionaries ourselves, and what we need from you is to try the language on a real keyboard and tell us how it works. Can you build dictionaries? Join in, the format is described in [docs/LANGUAGE_PACK.md](docs/LANGUAGE_PACK.md). Details: [docs/LANGUAGES.md](docs/LANGUAGES.md).
 
 ## State of the project, honestly
 
-Version 1.0.3. Tested on Ubuntu: X11 (XFCE) and GNOME 50 on Wayland; in virtual machines also on Linux Mint 22.3 (Cinnamon, X11), AlmaLinux 10.3 and Fedora 45 (GNOME, Wayland). It has not yet run a full working day in grab mode on every setup; so far it has been checked on a test stand and in live tests. The main open debt: short English words typed in the Russian layout. About twenty of them (`on`, `at`, `it`, `to`…) are fixed on their own, but `in`, `by` and `he` look like Russian abbreviations (`шт.` means "pieces") and are settled only by the words around them. KDE, Sway and other Wayland desktops besides GNOME are not supported yet.
+Version 1.1.0. The Mac version is new: tested on macOS 10.15 and 13.7 on Intel Macs; never run on Apple Silicon. The Linux version is tested on Ubuntu: X11 (XFCE) and GNOME 50 on Wayland; in virtual machines also on Linux Mint 22.3 (Cinnamon, X11), AlmaLinux 10.3 and Fedora 45 (GNOME, Wayland). It has not yet run a full working day in grab mode on every setup; so far it has been checked on a test stand and in live tests. The main open debt: short English words typed in the Russian layout. About twenty of them (`on`, `at`, `it`, `to`…) are fixed on their own, but `in`, `by` and `he` look like Russian abbreviations (`шт.` means "pieces") and are settled only by the words around them. KDE, Sway and other Wayland desktops besides GNOME are not supported yet.
 
 ## For developers and licences
 

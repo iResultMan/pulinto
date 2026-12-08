@@ -17,10 +17,14 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use pulinto_core::exceptions::ExceptionManager;
+#[cfg(target_os = "linux")]
 use pulinto_core::layout::Layout;
 use pulinto_data::profile::Profile;
+#[cfg(target_os = "linux")]
 use pulinto_input::injector::Injector;
-use pulinto_layout::{LayoutChord, LayoutController};
+#[cfg(target_os = "linux")]
+use pulinto_layout::LayoutChord;
+use pulinto_layout::LayoutController;
 
 /// The last finished word and everything needed for a safe Alt cycle.
 #[derive(Debug, Clone)]
@@ -352,6 +356,7 @@ pub enum Cursor {
 /// different layout. That is how a correction ended with the user in Russian
 /// mid-English-sentence, typing words the daemon never even saw — it ignores
 /// input while injecting, and it holds no grab in observe mode.
+#[cfg(target_os = "linux")]
 pub fn replay_under(
     injector: &Injector,
     layout: &dyn LayoutController,
@@ -430,6 +435,7 @@ pub fn replay_under(
 /// compositor will apply it before our next key, but GNOME reports it only
 /// ~35 ms later. A desktop shortcut is not ordered and is confirmed instead;
 /// unconfirmed, the replacement is refused before anything is erased.
+#[cfg(target_os = "linux")]
 pub fn switch_by_chord(
     injector: &Injector,
     layout: &dyn LayoutController,
@@ -464,6 +470,7 @@ pub fn switch_by_chord(
 
 /// How long a desktop shortcut gets to be confirmed. GNOME reports a switch in
 /// about 35 ms; this is that with a wide margin.
+#[cfg(target_os = "linux")]
 const CHORD_BARRIER_MS: u64 = 400;
 
 /// One extra character to erase when a delimiter has already been typed.
@@ -478,6 +485,7 @@ fn extra_erase(cursor: Cursor) -> usize {
 ///
 /// Only for corrections that stay inside one layout — the case fixes
 /// (`ПРивет` → `Привет`). Anything crossing layouts must replay scan codes.
+#[cfg(target_os = "linux")]
 pub fn retype_text(
     injector: &Injector,
     layout: &'static Layout,
@@ -519,6 +527,7 @@ const POLL_MS: u64 = 2;
 /// the new keymap, so it drew the old letter while the rest drew the new ones.
 /// Confirmation covers the server; this covers the client, and the client is
 /// the one that decides what the letter looks like.
+#[cfg(target_os = "linux")]
 const SETTLE_MS: u64 = 30;
 
 /// Wait until the keymap reports `group`, rather than guessing how long the
@@ -532,6 +541,7 @@ const SETTLE_MS: u64 = 30;
 ///
 /// Without a watcher every poll would be an X round trip, and on Wayland the
 /// group cannot be read at all — there the blind margin is still the answer.
+#[cfg(target_os = "linux")]
 fn wait_for_group(injector: &Injector, layout: &dyn LayoutController, group: Option<u8>) {
     match group {
         Some(group) if confirm_group(layout, group, Duration::from_millis(BARRIER_MS)) => {

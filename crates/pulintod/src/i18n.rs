@@ -441,6 +441,102 @@ const TABLE: &[(&str, &str, &str)] = &[
         "gnome-shell — экран блокировки и системные диалоги, PuLinTo там не включается",
         "gnome-shell è la schermata di blocco e le finestre di dialogo di sistema, PuLinTo lì non viene attivato",
     ),
+    // ── macOS menu bar ──
+    ("PuLinTo is paused", "PuLinTo приостановлен", "PuLinTo è in pausa"),
+    (
+        "No permissions: PuLinTo cannot see the keyboard",
+        "Нет разрешений: PuLinTo не видит клавиатуру",
+        "Nessun permesso: PuLinTo non vede la tastiera",
+    ),
+    (
+        "No Russian input source: add it in System Settings or System Preferences",
+        "Нет русской раскладки — добавьте в Настройках",
+        "Nessuna sorgente di input russa: aggiungila in Impostazioni o Preferenze di Sistema",
+    ),
+    (
+        "No English input source: add it in System Settings or System Preferences",
+        "Нет английской раскладки — добавьте в Настройках",
+        "Nessuna sorgente di input inglese: aggiungila in Impostazioni o Preferenze di Sistema",
+    ),
+    (
+        "The keyboard is released (Backspace+Esc+Enter): choose Restart",
+        "Клавиатура отпущена (Backspace+Esc+Enter) — выберите «Перезапустить»",
+        "La tastiera è rilasciata (Backspace+Esc+Invio): scegli Riavvia",
+    ),
+    (
+        "Error in the rules, line {line} ({file})",
+        "В правилах ошибка, строка {line} ({file})",
+        "Errore nelle regole, riga {line} ({file})",
+    ),
+    ("Permissions…", "Разрешения…", "Permessi…"),
+    ("Rules…", "Правила…", "Regole…"),
+    (
+        "Open the rules folder",
+        "Открыть папку правил",
+        "Apri la cartella delle regole",
+    ),
+    ("Write a report", "Записать отчёт", "Scrivi un rapporto"),
+    ("Start at login", "Запускать при входе", "Avvia all'accesso"),
+    ("About PuLinTo", "О программе", "Informazioni su PuLinTo"),
+    (
+        "Automatic RU ↔ EN layout switcher",
+        "Автопереключатель раскладки RU ↔ EN",
+        "Commutatore automatico RU ↔ EN",
+    ),
+    (
+        "Option: fix a word or undo",
+        "Option — исправить или отменить",
+        "Option: correggi o annulla",
+    ),
+    (
+        "Shift+Option: convert the selection",
+        "Shift+Option — перевести выделенное",
+        "Shift+Option: converti la selezione",
+    ),
+    (
+        "Ctrl+Option+P: mode for this app",
+        "Ctrl+Option+P — режим для программы",
+        "Ctrl+Option+P: modalità per l'app",
+    ),
+    (
+        "No text leaves your Mac.",
+        "Текст не покидает ваш Mac.",
+        "Nessun testo lascia il tuo Mac.",
+    ),
+    ("Uninstall PuLinTo…", "Удалить PuLinTo…", "Disinstalla PuLinTo…"),
+    (
+        "PuLinTo needs permission",
+        "PuLinTo нужно разрешение",
+        "PuLinTo ha bisogno di un permesso",
+    ),
+    (
+        "To fix words as you type, PuLinTo must see the keys and type the corrected word. Turn PuLinTo on in Accessibility (System Settings → Privacy & Security; on macOS 12 and older: System Preferences → Security & Privacy). That is usually all it needs; only if this window asks for Input Monitoring, turn PuLinTo on there too. PuLinTo starts working by itself as soon as what is needed is on. If PuLinTo is on in the list and this window still shows, the entry is from an older copy: remove it with “−” and add PuLinTo again with “+”.",
+        "Чтобы исправлять слова на ходу, PuLinTo должна видеть нажатия клавиш и печатать исправленное слово. Включите PuLinTo в списке «Универсальный доступ» («Системные настройки → Конфиденциальность и безопасность»; в macOS 12 и старше — «Системные настройки → Защита и безопасность»). Обычно этого достаточно; только если это окно попросит «Мониторинг ввода», включите PuLinTo и там. Программа начнёт работать сама, как только нужное будет включено. Если PuLinTo в списке уже включена, а это окно не исчезает, запись осталась от прежней копии: удалите её кнопкой «−» и добавьте PuLinTo заново кнопкой «+».",
+        "Per correggere le parole mentre scrivi, PuLinTo deve vedere i tasti e scrivere la parola corretta. Attiva PuLinTo in Accessibilità (Impostazioni di Sistema → Privacy e sicurezza). Di solito basta questo; solo se questa finestra chiede Monitoraggio dell'input, attiva PuLinTo anche lì. PuLinTo inizierà a funzionare da solo non appena ciò che serve sarà attivo. Se PuLinTo è già attivo nell'elenco e questa finestra resta, la voce è di una copia precedente: rimuovila con “−” e aggiungi di nuovo PuLinTo con “+”.",
+    ),
+    (
+        "Open Accessibility",
+        "Открыть «Универсальный доступ»",
+        "Apri Accessibilità",
+    ),
+    (
+        "Open Input Monitoring",
+        "Открыть «Мониторинг ввода»",
+        "Apri Monitoraggio dell'input",
+    ),
+    ("Uninstall PuLinTo?", "Удалить PuLinTo?", "Disinstallare PuLinTo?"),
+    (
+        "Start at login is turned off and PuLinTo quits. Your rules stay in {dir}.",
+        "Автозапуск будет снят, PuLinTo закроется. Ваши правила останутся в {dir}.",
+        "L'avvio all'accesso viene disattivato e PuLinTo si chiude. Le tue regole restano in {dir}.",
+    ),
+    (
+        "Move the app to the Trash",
+        "Перенести программу в корзину",
+        "Sposta l'app nel Cestino",
+    ),
+    ("Keep the app", "Оставить программу", "Mantieni l'app"),
+    ("Cancel", "Отмена", "Annulla"),
 ];
 
 /// The text in the interface language; the English source itself when the
@@ -537,6 +633,9 @@ mod tests {
             include_str!("dbus.rs"),
             include_str!("gnome_keys.rs"),
             include_str!("main.rs"),
+            include_str!("macos/app.rs"),
+            include_str!("macos/menu.rs"),
+            include_str!("macos/ui.rs"),
         ] {
             let mut rest = source;
             while let Some(at) = rest.find("tr(\"") {

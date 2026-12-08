@@ -8,12 +8,16 @@
 //! first profile we know about" is what made the daemon read Russian typing as
 //! Latin. Ask for a name; use a group only to address the server.
 
+#[cfg(not(target_os = "macos"))]
 pub mod cinnamon;
 pub mod gnome;
+#[cfg(target_os = "macos")]
+pub mod mac;
 pub mod wayland;
 pub mod x11;
 pub mod xkb_config;
 
+#[cfg(not(target_os = "macos"))]
 use std::env;
 
 #[derive(Debug, thiserror::Error)]
@@ -22,6 +26,40 @@ pub enum LayoutError {
     X11Error(String),
     #[error("Unsupported platform or desktop environment")]
     Unsupported,
+    /// One side of the pair the daemon converts between has no input source
+    /// enabled; corrections cannot work until the user adds it.
+    #[error("No {0} keyboard input source is enabled: add one in System Settings (System Preferences on macOS 12 and older) → Keyboard → Input Sources")]
+    MissingInputSource(&'static str),
+    /// A Text Input Sources call failed.
+    #[error("macOS input source error: {0}")]
+    InputSource(String),
+}
+
+/// Layout id and XKB variant for a macOS keyboard input source id, or `None`
+/// for a source the daemon does not convert between.
+///
+/// The Apple «Russian» layout is the `mac` variant of `ru`; «Russian – PC» is
+/// the standard one. The phonetic Russian layout is not supported.
+pub fn mac_input_source_layout(source_id: &str) -> Option<(&'static str, Option<&'static str>)> {
+    match source_id.strip_prefix("com.apple.keylayout.")? {
+        "Russian" => Some(("ru", Some("mac"))),
+        "RussianWin" => Some(("ru", None)),
+        "ABC" | "US" | "USExtended" | "British" => Some(("us", None)),
+        _ => None,
+    }
+}
+
+/// The pair the daemon needs, checked over the layout ids an input source list
+/// produced: both Russian and English must be there.
+pub fn check_input_source_pair(layout_ids: &[String]) -> Result<(), LayoutError> {
+    let has = |id: &str| layout_ids.iter().any(|loaded| loaded == id);
+    if !has("ru") {
+        return Err(LayoutError::MissingInputSource("Russian"));
+    }
+    if !has("us") {
+        return Err(LayoutError::MissingInputSource("English"));
+    }
+    Ok(())
 }
 
 /// Keys that move the keymap to the next layout, for backends that cannot set
@@ -106,6 +144,14 @@ pub trait LayoutController: Send + Sync {
     }
 }
 
+/// On macOS the layout is governed by Text Input Sources. Whether the pair the
+/// daemon needs is there is checked separately with
+/// [`mac::MacLayoutController::check_pair`].
+#[cfg(target_os = "macos")]
+pub fn create_default_layout_controller() -> Box<dyn LayoutController> {
+    Box::new(mac::MacLayoutController::new())
+}
+
 /// Pick whoever actually governs the layout on this session.
 ///
 /// Under Wayland that is the desktop: GNOME's own input sources, or the blind
@@ -113,6 +159,7 @@ pub trait LayoutController: Send + Sync {
 /// reads by layout name rather than group number, so an IBus engine switch that
 /// rebuilds the keymap does not confuse it; on Cinnamon the switch itself goes
 /// through the desktop. The blind toggle is the last resort.
+#[cfg(not(target_os = "macos"))]
 pub fn create_default_layout_controller() -> Box<dyn LayoutController> {
 
     // The stand runs against a dummy X server where `latch_lock_state` is
@@ -219,6 +266,40 @@ mod tests {
         }
         assert_eq!(Nameless.current_layout_id(), None);
         assert_eq!(Nameless.group_of("us"), None);
+    }
+
+    #[test]
+    fn mac_input_sources_map_to_layouts() {
+        let cases = [
+            ("com.apple.keylayout.Russian", Some(("ru", Some("mac")))),
+            ("com.apple.keylayout.RussianWin", Some(("ru", None))),
+            ("com.apple.keylayout.ABC", Some(("us", None))),
+            ("com.apple.keylayout.US", Some(("us", None))),
+            ("com.apple.keylayout.USExtended", Some(("us", None))),
+            ("com.apple.keylayout.British", Some(("us", None))),
+            ("com.apple.keylayout.Russian-Phonetic", None),
+            ("com.apple.keylayout.German", None),
+            ("com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese", None),
+            ("", None),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(mac_input_source_layout(source), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_missing_side_of_the_pair_is_named() {
+        let ids = |list: &[&str]| list.iter().map(|id| (*id).to_string()).collect::<Vec<_>>();
+        assert!(check_input_source_pair(&ids(&["us", "ru"])).is_ok());
+        assert!(matches!(
+            check_input_source_pair(&ids(&["us"])),
+            Err(LayoutError::MissingInputSource("Russian"))
+        ));
+        assert!(matches!(
+            check_input_source_pair(&ids(&["ru"])),
+            Err(LayoutError::MissingInputSource("English"))
+        ));
+        assert!(check_input_source_pair(&[]).is_err());
     }
 
     #[test]

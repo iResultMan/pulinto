@@ -100,6 +100,9 @@ fi
 %license %{_docdir}/pulinto/LICENSE-CC-BY-4.0
 
 %changelog
+* Tue Dec 08 2026 PuLinTo - 1.1.0-1
+- First release with the macOS version; the same word decisions on both systems.
+
 * Tue Dec 08 2026 PuLinTo - 1.0.3-1
 - Cinnamon: no frozen desktop and no lost letters on replacement.
 - Cinnamon: the daemon starts at login again.

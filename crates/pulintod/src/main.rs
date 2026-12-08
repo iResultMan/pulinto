@@ -2,30 +2,61 @@
 //!
 //! Orchestrates D-Bus, system tray, and the key-event processing engine.
 
+// Linux-only helpers live here too; the macOS build uses the rest.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod config;
+#[cfg(target_os = "linux")]
 mod dbus;
+#[cfg(target_os = "linux")]
 mod debug;
+#[cfg(target_os = "linux")]
 mod engine;
+#[cfg(target_os = "linux")]
 mod extensions;
+#[cfg(target_os = "linux")]
 mod gnome_keys;
+#[cfg(target_os = "linux")]
 mod grab_engine;
+// Linux-only helpers live here too; the macOS build uses the rest.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod hotkeys;
 mod i18n;
+#[cfg(target_os = "linux")]
 mod input_monitor;
+#[cfg(target_os = "linux")]
 mod instance_lock;
+#[cfg(target_os = "linux")]
 mod keyboard;
+// The pure parts are tested on Linux; only macOS runs it.
+#[cfg(any(target_os = "macos", test))]
+mod macos;
+// Driven by the macOS event tap; on Linux only its tests use it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod mac_engine;
+mod paths;
+// Linux-only helpers live here too; the macOS build uses the rest.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod replace;
 mod report;
 mod scanword;
+#[cfg(target_os = "linux")]
 mod shell_focus;
+#[cfg(target_os = "linux")]
 mod tray;
+mod word_decision;
 mod xwindow;
 
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8};
+#[cfg(target_os = "linux")]
+use std::sync::atomic::Ordering;
+use std::sync::RwLock;
+#[cfg(target_os = "linux")]
+use std::sync::Arc;
+#[cfg(target_os = "linux")]
 use std::{collections::HashSet, path::PathBuf};
 
 use tokio::sync::Mutex;
+#[cfg(target_os = "linux")]
 use zbus::connection::Builder;
 
 use pulinto_core::autocorrect::AutoCorrectEngine;
@@ -35,6 +66,7 @@ use pulinto_core::exceptions::ExceptionManager;
 ///
 /// The word being typed is deliberately *not* here: it belongs to whichever
 /// input loop is running, and each keeps it as scan codes of its own.
+/// Neutral: the macOS engine shares the rules, the policy and the switches.
 pub struct SwitcherState {
     /// Index into `Mode::ALL`. Which mechanism is doing the correcting — and,
     /// just as importantly, which ones are therefore standing down.
@@ -49,6 +81,7 @@ pub struct SwitcherState {
     pub hotkeys: hotkeys::HotkeyStore,
 }
 
+#[cfg(target_os = "linux")]
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // `pulintod --version` must not start a second daemon.
@@ -236,6 +269,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Wayland session — decided once, at start, from the session itself rather
 /// than from whether an X display answers: Xwayland always does.
+#[cfg(target_os = "linux")]
 pub fn is_wayland_session() -> bool {
     std::env::var("XDG_SESSION_TYPE").is_ok_and(|kind| kind.eq_ignore_ascii_case("wayland"))
         || std::env::var_os("WAYLAND_DISPLAY").is_some()
@@ -261,6 +295,7 @@ pub fn is_wayland_session() -> bool {
 /// The descriptor the output really goes to and the thread copying lines to
 /// it, kept so [`flush_output`] can put the descriptor back and wait for the
 /// last lines before the process exits or execs.
+#[cfg(target_os = "linux")]
 static OUTPUT_RELAY: std::sync::Mutex<Option<(i32, std::thread::JoinHandle<()>)>> =
     std::sync::Mutex::new(None);
 
@@ -268,6 +303,7 @@ static OUTPUT_RELAY: std::sync::Mutex<Option<(i32, std::thread::JoinHandle<()>)>
 /// copying thread to drain the pipe. Without this the last lines — the reason
 /// for a shutdown, the restart announcement — were lost with the process, and
 /// an `exec` would inherit a pipe nobody reads any more.
+#[cfg(target_os = "linux")]
 pub(crate) fn flush_output() {
     let taken = OUTPUT_RELAY.lock().ok().and_then(|mut slot| slot.take());
     if let Some((original, relay)) = taken {
@@ -298,6 +334,7 @@ pub(crate) fn flush_output() {
 /// was before [`stamp_output`] put the relay in front of it. Inheriting the
 /// relay's pipe instead would keep it open for as long as the child lives,
 /// and the daemon's exit would wait on the child.
+#[cfg(target_os = "linux")]
 pub(crate) fn child_output() -> (std::process::Stdio, std::process::Stdio) {
     use std::os::unix::io::FromRawFd;
     let original = OUTPUT_RELAY
@@ -334,6 +371,7 @@ pub(crate) fn child_output() -> (std::process::Stdio, std::process::Stdio) {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn stamp_output() {
     use std::io::{BufRead, Write};
     use std::os::unix::fs::FileTypeExt;
@@ -402,6 +440,7 @@ fn stamp_output() {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn input_session_may_capture() -> bool {
     session_flags_may_capture(
         std::env::var_os("VNCDESKTOP").is_some(),
@@ -410,10 +449,12 @@ fn input_session_may_capture() -> bool {
     )
 }
 
+#[cfg(target_os = "linux")]
 fn session_flags_may_capture(vnc: bool, explicit_override: bool) -> bool {
     !vnc || explicit_override
 }
 
+#[cfg(target_os = "linux")]
 pub fn mode_index(mode: config::Mode) -> u8 {
     config::Mode::ALL
         .iter()
@@ -421,6 +462,7 @@ pub fn mode_index(mode: config::Mode) -> u8 {
         .unwrap_or(0) as u8
 }
 
+#[cfg(target_os = "linux")]
 pub fn mode_from_index(index: u8) -> config::Mode {
     config::Mode::ALL
         .get(index as usize)
@@ -431,6 +473,7 @@ pub fn mode_from_index(index: u8) -> config::Mode {
 /// Effective policy for the window that owns keyboard focus. Failure to ask
 /// X11 is not treated as a blanket ban (that would disable every Wayland
 /// session), but it is kept explicit so callers can fall back deliberately.
+#[cfg(target_os = "linux")]
 pub fn focused_app_decision(
     state: &SwitcherState,
     windows: Option<&xwindow::XWindows>,
@@ -440,10 +483,12 @@ pub fn focused_app_decision(
     Some((class, decision))
 }
 
+#[cfg(target_os = "linux")]
 pub fn focused_app_is_enabled(state: &SwitcherState, windows: Option<&xwindow::XWindows>) -> bool {
     focused_app_allows_automatic(state, windows)
 }
 
+#[cfg(target_os = "linux")]
 pub fn focused_app_allows_automatic(
     state: &SwitcherState,
     windows: Option<&xwindow::XWindows>,
@@ -453,6 +498,7 @@ pub fn focused_app_allows_automatic(
         .unwrap_or(true)
 }
 
+#[cfg(target_os = "linux")]
 pub fn focused_app_allows_manual(
     state: &SwitcherState,
     windows: Option<&xwindow::XWindows>,
@@ -465,6 +511,7 @@ pub fn focused_app_allows_manual(
 /// Toggle the focused application persistently. Without a readable WM_CLASS
 /// (notably a pure Wayland session), fall back to the global auto-correction
 /// switch so the hotkey always remains useful.
+#[cfg(target_os = "linux")]
 pub fn toggle_current_application(
     state: &SwitcherState,
     windows: Option<&xwindow::XWindows>,
@@ -508,6 +555,7 @@ pub fn toggle_current_application(
 /// safely mid-flight is more risk than it is worth for a setting changed once
 /// in a while. Re-exec is honest and total — the kernel drops any grab when the
 /// descriptors close, so we always come back up clean.
+#[cfg(target_os = "linux")]
 pub fn switch_mode(state: &SwitcherState, mode: config::Mode) -> ! {
     let auto_enabled = state.auto_enabled.load(Ordering::SeqCst);
     if let Err(error) = config::Config::update(|settings| {
@@ -528,6 +576,7 @@ pub fn switch_mode(state: &SwitcherState, mode: config::Mode) -> ! {
     std::process::exit(1);
 }
 
+#[cfg(target_os = "linux")]
 fn start_observe_mode(
     state: &Arc<SwitcherState>,
     profiles: &Arc<Vec<pulinto_data::profile::Profile>>,
@@ -585,6 +634,7 @@ fn start_observe_mode(
     std::thread::spawn(move || engine::process_pending(&ctx));
 }
 
+#[cfg(target_os = "linux")]
 fn start_grab_mode(
     state: &Arc<SwitcherState>,
     profiles: &Arc<Vec<pulinto_data::profile::Profile>>,
@@ -712,6 +762,7 @@ fn start_grab_mode(
 
 /// A key was held when the grab was due. Try again every couple of seconds —
 /// for ten minutes at most — until it is let go; one retrier at a time.
+#[cfg(target_os = "linux")]
 fn retry_attach(
     ctx: &Arc<grab_engine::GrabContext>,
     active: &Arc<std::sync::Mutex<HashSet<PathBuf>>>,
@@ -732,6 +783,7 @@ fn retry_attach(
     });
 }
 
+#[cfg(target_os = "linux")]
 fn attach_new_keyboards(
     ctx: &Arc<grab_engine::GrabContext>,
     active: &Arc<std::sync::Mutex<HashSet<PathBuf>>>,
@@ -783,6 +835,12 @@ fn attach_new_keyboards(
     grabbed
 }
 
+#[cfg(target_os = "macos")]
+fn main() {
+    macos::main()
+}
+
+#[cfg(target_os = "linux")]
 #[cfg(test)]
 mod session_tests {
     use super::session_flags_may_capture;

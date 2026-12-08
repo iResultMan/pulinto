@@ -40,6 +40,7 @@ CONTACT = "i.result.man@gmail.com"
 PAGES = [
     ("manual", "Руководство", "docs/MANUAL.md", "Пользователю"),
     ("faq", "Вопросы и ответы", "docs/FAQ.md", "Пользователю"),
+    ("macos", "PuLinTo для Mac", "docs/MACOS.md", "Пользователю"),
     ("measurements", "Замеры и методика", "docs/MEASUREMENTS.md", "Как это устроено"),
     ("data", "Данные и лицензии", "data/ATTRIBUTION.md", "Как это устроено"),
     ("testing", "Помощь с тестированием", "docs/TESTING.md", "Проект"),

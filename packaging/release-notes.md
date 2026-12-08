@@ -1,14 +1,15 @@
-PuLinTo 1.0.3: два важных исправления для Linux Mint.
+PuLinTo 1.1.0: теперь и для Mac.
 
-- Linux Mint: после выхода из системы или перезагрузки программа не запускалась сама. Так было во всех прежних версиях. Исправлено.
-- Linux Mint 22.3 (Cinnamon): во время замены слова рабочий стол мог замереть, а буквы пропасть. Исправлено. Если у вас Mint, обновитесь. Mint 22.2 и старше это исправление не охватывает, на них программа не проверялась.
-- Русские слова после английских снова исправляются: `tot` → `еще`, `dct` → `всех`.
-- Короткое слово перед исправленным переходит вместе с ним: `lf ns ghfd` → `да ты прав`.
-- Исправлены `GPT-4`, `Edit2:` и кавычка перед словом, набранные не в той раскладке.
+- Новое: версия для macOS 10.15 и новее, `pulinto-macos.dmg`. Программа живёт в строке меню и исправляет слова так же, как на Linux; одиночный Option исправляет слово, откатывает замену или переводит выделенное.
+- Сборка для Mac подписана своей подписью и не нотаризована Apple, поэтому при первом запуске нужно разрешить её открытие: [пошаговая инструкция](https://github.com/iResultMan/pulinto#установка-на-mac).
+- Проверена на macOS 10.15 и 13.7 на процессоре Intel. Код для Apple Silicon в сборке есть, но на живой машине не запускался.
+- Linux: работает так же, как 1.0.3. Обновляться с 1.0.3 не обязательно.
 
-Чтобы обновиться, повторите установку одним из способов ниже: правила и настройки сохранятся.
+## Mac
 
-PuLinTo 1.0.3. Один из трёх способов установки (подробно: https://github.com/iResultMan/pulinto#установка-одной-командой).
+Скачайте `pulinto-macos.dmg`, перетащите PuLinTo в «Программы», откройте по инструкции выше и включите разрешение «Универсальный доступ».
+
+## Linux
 
 **Одной командой в терминале:**
 
@@ -30,21 +31,22 @@ wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
 
 Больше ничего делать не нужно. Контрольные суммы: `SHA256SUMS`.
 
-Проверено на Ubuntu: XFCE (X11) и GNOME 50 (Wayland); в виртуальных машинах также на Linux Mint 22.3, AlmaLinux 10.3 и Fedora 45. На самом Red Hat и на настоящих компьютерах с этими системами не проверялось: нужны тестировщики ([как помочь](https://github.com/iResultMan/pulinto/blob/main/docs/TESTING.md)).
+Linux-версия проверена на Ubuntu: XFCE (X11) и GNOME 50 (Wayland); в виртуальных машинах также на Linux Mint 22.3, AlmaLinux 10.3 и Fedora 45. На самом Red Hat и на настоящих компьютерах с этими системами не проверялось: нужны тестировщики ([как помочь](https://github.com/iResultMan/pulinto/blob/main/docs/TESTING.md)).
 
 ---
 
-PuLinTo 1.0.3: two important fixes for Linux Mint.
+PuLinTo 1.1.0: now for the Mac too.
 
-- Linux Mint: after logging out or rebooting the program did not start by itself. All earlier versions had this. Fixed.
-- Linux Mint 22.3 (Cinnamon): replacing a word could freeze the desktop and lose letters. Fixed. If you use Mint, please update. Mint 22.2 and older are not covered by this fix and have not been tested.
-- Russian words typed after English ones are corrected again: `tot` → `еще`, `dct` → `всех`.
-- A short word before a corrected one moves with it: `lf ns ghfd` → `да ты прав`.
-- `GPT-4`, `Edit2:` and an opening quote typed on the wrong layout are handled.
+- New: a version for macOS 10.15 and later, `pulinto-macos.dmg`. It lives in the menu bar and fixes words the same way as on Linux; a single Option tap fixes a word, undoes a replacement or converts the selection.
+- The Mac build is self-signed and not notarised by Apple, so the first launch has to be allowed by hand: [step by step](https://github.com/iResultMan/pulinto/blob/main/README_EN.md#install-on-a-mac).
+- Tested on macOS 10.15 and 13.7 on Intel. The build contains Apple Silicon code, but it has never been run on such a machine.
+- Linux: behaves like 1.0.3. There is no need to update from 1.0.3.
 
-To update, install again in any of the ways below: your rules and settings are kept.
+## Mac
 
-PuLinTo 1.0.3. One of three ways to install (details: https://github.com/iResultMan/pulinto/blob/main/README_EN.md#install-with-one-command).
+Download `pulinto-macos.dmg`, drag PuLinTo to Applications, open it as described above and turn on the Accessibility permission.
+
+## Linux
 
 **With one command in a terminal:**
 
@@ -66,4 +68,4 @@ wget -qO- https://iresultman.github.io/pulinto/install.sh | bash
 
 There is nothing more to do. Checksums: `SHA256SUMS`.
 
-Tested on Ubuntu: XFCE (X11) and GNOME 50 (Wayland); in virtual machines also on Linux Mint 22.3, AlmaLinux 10.3 and Fedora 45. Not tried on Red Hat itself or on real computers with these systems: testers are needed ([how to help](https://github.com/iResultMan/pulinto/blob/main/docs/TESTING.md)).
+The Linux version is tested on Ubuntu: XFCE (X11) and GNOME 50 (Wayland); in virtual machines also on Linux Mint 22.3, AlmaLinux 10.3 and Fedora 45. Not tried on Red Hat itself or on real computers with these systems: testers are needed ([how to help](https://github.com/iResultMan/pulinto/blob/main/docs/TESTING.md)).

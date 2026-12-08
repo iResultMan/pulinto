@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PuLinTo — Automatic Keyboard Layout Switcher for Linux</title>
-<meta name="description" content="Automatic keyboard layout switcher for Linux on X11 and GNOME Wayland. Seamlessly erases mistyped words and retypes them in the correct layout. Zero typing logs.">
+<title>PuLinTo — Automatic Keyboard Layout Switcher for Linux and Mac</title>
+<meta name="description" content="Automatic keyboard layout switcher for Linux and Mac. Seamlessly erases mistyped words and retypes them in the correct layout. Zero typing logs.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="PuLinTo — Automatic Keyboard Layout Switcher for Linux">
-<meta property="og:description" content="Automatic keyboard layout switcher for Linux on X11 and GNOME Wayland. 99.38% accuracy, zero typing logs.">
+<meta property="og:title" content="PuLinTo — Automatic Keyboard Layout Switcher for Linux and Mac">
+<meta property="og:description" content="Automatic keyboard layout switcher for Linux (X11, GNOME Wayland) and Mac. 99.38% accuracy, zero typing logs.">
 <meta property="og:url" content="{{SITE}}/en.html">
 <meta property="og:image" content="{{SITE}}/img/og.png">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PuLinTo","applicationCategory":"UtilitiesApplication","operatingSystem":"Linux","description":"Automatic keyboard layout switcher for Linux on X11 and GNOME Wayland: mistyped words are erased and retyped in the right layout seamlessly.","url":"{{SITE}}/en.html","downloadUrl":"{{REPO}}","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"inLanguage":"en"}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"PuLinTo","applicationCategory":"UtilitiesApplication","operatingSystem":"Linux, macOS","description":"Automatic keyboard layout switcher for Linux on X11 and GNOME Wayland: mistyped words are erased and retyped in the right layout seamlessly.","url":"{{SITE}}/en.html","downloadUrl":"{{REPO}}","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"inLanguage":"en"}
 </script>
 <link rel="canonical" href="{{SITE}}/en.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -225,7 +225,7 @@
 <section class="sec" id="install" aria-labelledby="h-install">
   <div class="wrap">
     <h2 id="h-install">Installation</h2>
-    <p class="sub" style="max-width:38rem">One command or package installer. Requires Linux with X11 or GNOME on Wayland.</p>
+    <p class="sub" style="max-width:38rem">One command or package installer. Requires Linux with X11 or GNOME on Wayland, or a Mac with macOS 10.15 or later.</p>
 
     <div class="onecmd">
       <h3>One command</h3>
@@ -242,6 +242,14 @@
         <li><a class="btn" href="{{REPO}}/releases/latest/download/pulinto-x86_64.rpm">Download .rpm</a><span>Fedora, RHEL, openSUSE</span></li>
         <li><a class="btn" href="{{REPO}}/releases/latest/download/pulinto-x86_64.tar.gz">Download .tar.gz</a><span>Arch, generic x86_64 Linux</span></li>
       </ul>
+    </div>
+
+    <div class="onecmd" id="mac">
+      <h3>For the Mac</h3>
+      <ul class="downloads">
+        <li><a class="btn" href="{{REPO}}/releases/latest/download/pulinto-macos.dmg">Download .dmg</a><span>macOS 10.15 or later; tested on Intel</span></li>
+      </ul>
+      <p class="small faint">Drag PuLinTo to Applications. It is not notarised by Apple, so the first launch has to be allowed by hand: <a href="docs/macos/#how-to-open-pulinto-english">step by step</a>. Then turn on Accessibility.</p>
     </div>
 
     <details class="src">
@@ -303,12 +311,13 @@ cd pulinto
 <section class="sec" id="status" aria-labelledby="h-status">
   <div class="wrap split">
     <div>
-      <h2 id="h-status">Status: version 1.0.3</h2>
+      <h2 id="h-status">Status: version 1.1.0</h2>
     </div>
     <div class="body">
       <p>Actively maintained with live field testing underway. What is planned for upcoming releases:</p>
       <ul class="plain">
         <li><b>KDE Plasma on Wayland</b>: currently supported under X11; Wayland protocol support for KDE is planned.</li>
+        <li><b>Mac on Apple Silicon</b>: the Mac version has been tested on Intel only so far.</li>
         <li><b>Additional languages</b>: dictionaries for other languages are prepared on request via testers.</li>
       </ul>
     </div>

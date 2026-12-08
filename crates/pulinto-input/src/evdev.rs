@@ -12,23 +12,7 @@ pub const KEY_BACKSPACE_CODE: u16 = 14; // Linux input event KEY_BACKSPACE
 pub const EVDEV_SHIFT_KEYCODE: u16 = 42; // KEY_LEFTSHIFT
 pub const EVDEV_SPACE_KEYCODE: u16 = 57; // KEY_SPACE
 
-pub static POSITION_TO_EVDEV_KEYCODE: [u16; 47] = [
-    41, // 0: `
-    2, 3, 4, 5, 6, 7, 8, 9, 10, 11, // 1..10: 1..0
-    12, // 11: -
-    13, // 12: =
-    16, 17, 18, 19, 20, 21, 22, 23, 24, 25, // 13..22: q..p
-    26, // 23: [
-    27, // 24: ]
-    43, // 25: \
-    30, 31, 32, 33, 34, 35, 36, 37, 38, // 26..34: a..l
-    39, // 35: ;
-    40, // 36: '
-    44, 45, 46, 47, 48, 49, 50, // 37..43: z..m
-    51, // 44: ,
-    52, // 45: .
-    53, // 46: /
-];
+pub use crate::keymap::POSITION_TO_EVDEV_KEYCODE;
 
 pub struct EvdevInputBackend {
     virtual_device: Option<Mutex<VirtualDevice>>,

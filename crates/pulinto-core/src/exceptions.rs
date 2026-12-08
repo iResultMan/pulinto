@@ -228,11 +228,10 @@ impl Default for ExceptionManager {
 }
 
 impl ExceptionManager {
-    /// Build a manager backed by the standard XDG data directory
-    /// (`$XDG_DATA_HOME/pulinto` or `~/.local/share/pulinto`), loading
-    /// whatever lists are already there.
+    /// Build a manager backed by the standard data directory
+    /// (`default_data_dir`), loading whatever lists are already there.
     pub fn new() -> Self {
-        Self::with_data_dir(Self::default_data_dir())
+        Self::with_data_dir(default_data_dir())
     }
 
     /// Build a manager backed by an explicit directory instead of the XDG
@@ -246,17 +245,6 @@ impl ExceptionManager {
         };
         mgr.load();
         mgr
-    }
-
-    fn default_data_dir() -> PathBuf {
-        let base = std::env::var("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| {
-                PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
-                    .join(".local")
-                    .join("share")
-            });
-        base.join("pulinto")
     }
 
     // ── Persistence ──────────────────────────────────────────────────────
@@ -822,8 +810,58 @@ fn hex(bytes: &[u8]) -> String {
     out
 }
 
+/// Directory of the user's data: rule lists, replacements, reports.
+///
+/// Linux: `$XDG_DATA_HOME/pulinto`, or `~/.local/share/pulinto`.
+/// macOS: `~/Library/Application Support/PuLinTo`.
+pub fn default_data_dir() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    return mac_support_dir(std::env::var("HOME").ok());
+    #[cfg(not(target_os = "macos"))]
+    return xdg_data_dir(std::env::var("HOME").ok(), std::env::var("XDG_DATA_HOME").ok());
+}
+
+#[cfg(any(not(target_os = "macos"), test))]
+fn xdg_data_dir(home: Option<String>, xdg_data_home: Option<String>) -> PathBuf {
+    let base = xdg_data_home.map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(home.unwrap_or_else(|| ".".into()))
+            .join(".local")
+            .join("share")
+    });
+    base.join("pulinto")
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn mac_support_dir(home: Option<String>) -> PathBuf {
+    PathBuf::from(home.unwrap_or_else(|| ".".into()))
+        .join("Library")
+        .join("Application Support")
+        .join("PuLinTo")
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn data_dir_follows_xdg_on_linux() {
+        assert_eq!(
+            super::xdg_data_dir(Some("/home/u".into()), None),
+            PathBuf::from("/home/u/.local/share/pulinto")
+        );
+        assert_eq!(
+            super::xdg_data_dir(Some("/home/u".into()), Some("/data".into())),
+            PathBuf::from("/data/pulinto")
+        );
+        assert_eq!(super::xdg_data_dir(None, None), PathBuf::from("./.local/share/pulinto"));
+    }
+
+    #[test]
+    fn data_dir_is_application_support_on_macos() {
+        assert_eq!(
+            super::mac_support_dir(Some("/Users/u".into())),
+            PathBuf::from("/Users/u/Library/Application Support/PuLinTo")
+        );
+    }
+
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
 

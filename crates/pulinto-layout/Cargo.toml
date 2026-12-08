@@ -13,3 +13,6 @@ pulinto-core = { workspace = true }
 x11rb = { version = "0.13", features = ["xkb", "xinput"] }
 thiserror = "1.0"
 zbus = "4.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-foundation = "0.3"
